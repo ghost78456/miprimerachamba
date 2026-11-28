@@ -46,11 +46,12 @@ class PlanRutaRapida(BaseModel):
 
 
 def crear_cliente() -> genai.Client:
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
         raise ValueError("Falta GEMINI_API_KEY en el archivo .env")
+    if api_key.startswith("AQ."):
+        return genai.Client(vertexai=True, api_key=api_key)
     return genai.Client(api_key=api_key)
-
 
 def _auditoria_owasp(modulo: str, bloqueado: bool, motivo: str | None, pii_log: list, texto_enviado: str, tools: list, citas: list) -> dict:
     return {
@@ -111,7 +112,7 @@ def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str, archivo
                 tools_log.append({"skill": part.function_call.name, "args": dict(part.function_call.args or {})})
 
     res_json = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=f"Convierte este análisis al JSON estricto requerido:\n\n{res_tools.text or ''}",
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -165,7 +166,7 @@ def ejecutar_agente_coach(
         contenidos.append(types.Part.from_bytes(data=archivo_bytes, mime_type=mime_type))
 
     res_tools = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=contenidos,
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
@@ -181,7 +182,7 @@ def ejecutar_agente_coach(
                 tools_log.append({"skill": part.function_call.name, "args": dict(part.function_call.args or {})})
 
     res_json = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=f"Convierte esta ruta y mini-test al esquema JSON estricto requerido:\n\n{res_tools.text or ''}",
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
