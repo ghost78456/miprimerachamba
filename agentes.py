@@ -1,5 +1,4 @@
 ﻿import os
-import streamlit as st
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
@@ -15,6 +14,8 @@ from tools_mtpe import (
     consultar_riesgos_mtpe,
     consultar_empleo_joven_llamkasun,
 )
+
+MODELO_GEMINI = "gemini-2.5-flash"
 
 
 class ReporteEscudo(BaseModel):
@@ -46,20 +47,10 @@ class PlanRutaRapida(BaseModel):
     mini_test: list[PreguntaTest] = Field(description="Exactamente 3 preguntas técnicas para validar si realmente domina las bases del puesto")
 
 
-
-
 def crear_cliente() -> genai.Client:
-    api_key = ""
-    try:
-        api_key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
-    except Exception:
-        pass
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
-        api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
-    if not api_key:
-        raise ValueError("Falta GEMINI_API_KEY en .env o Secrets")
-    if api_key.startswith("AQ."):
-        return genai.Client(vertexai=True, api_key=api_key)
+        raise ValueError("Falta GEMINI_API_KEY en el archivo .env o Secrets")
     return genai.Client(api_key=api_key)
 
 
@@ -107,7 +98,7 @@ def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str | None, 
         contenidos.append(types.Part.from_bytes(data=archivo_bytes, mime_type=mime_type))
 
     res_tools = client.models.generate_content(
-        model="gemini-3.8-flash",
+        model=MODELO_GEMINI,
         contents=contenidos,
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
@@ -121,86 +112,3 @@ def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str | None, 
         for part in getattr(msg, "parts", None) or []:
             if getattr(part, "function_call", None):
                 tools_log.append({"skill": part.function_call.name, "args": dict(part.function_call.args or {})})
-
-    res_json = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=f"Convierte este análisis al JSON estricto requerido:\n\n{res_tools.text or ''}",
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=ReporteEscudo,
-            temperature=0.0,
-        ),
-    )
-    reporte = ReporteEscudo.model_validate_json(res_json.text).model_dump()
-    audit = _auditoria_owasp("Agente 1: Escudo Ofertas", False, None, pii_log, texto_limpio, tools_log, citas)
-    return {"bloqueado": False, "motivo": None, "reporte": reporte, "auditoria": audit, "fragmentos": fragmentos}
-
-
-def ejecutar_agente_coach(
-    client: genai.Client,
-    rag_engine,
-    perfil_cv: str,
-    puesto_objetivo: str,
-    horario_texto: str,
-    horas_semanales: float,
-    archivo_bytes: bytes | None = None,
-    mime_type: str | None = None,
-) -> dict:
-    texto_completo = f"Perfil: {perfil_cv or ''} | Puesto: {puesto_objetivo or ''} | Horario: {horario_texto or ''}"
-    texto_limpio, pii_log = anonimizar_pii(texto_completo)
-    inj = detectar_prompt_injection(texto_completo)
-
-    if inj["bloqueado"]:
-        audit = _auditoria_owasp("Agente 2: Coach Carrera", True, inj["motivo"], pii_log, texto_limpio, [], [])
-        return {"bloqueado": True, "motivo": inj["motivo"], "plan": None, "auditoria": audit}
-
-    fragmentos = rag_engine.buscar(f"requisitos habilidades perfil {puesto_objetivo}", top_k=3)
-    ctx_rag = "\n\n".join(f"[FUENTE: {f['fuente']} | Chunk #{f['chunk_id']}]\n{f['texto']}" for f in fragmentos)
-    citas = list({f["fuente"] for f in fragmentos})
-
-    system_prompt = (
-        "Eres el Agente 2 (Coach de Empleo Justo y Ruta Acelerada para jóvenes en Perú). "
-        "Analiza el perfil/CV del usuario, detecta qué 3 o 4 habilidades técnicas clave le faltan para el puesto objetivo, "
-        "llama OBLIGATORIAMENTE a `calcular_tiempo_ruta(horas_por_semana, cantidad_brechas_tecnicas)` "
-        "y llama a `consultar_empleo_joven_llamkasun(departamento)` (usa 'LIMA' si no especifica departamento) "
-        "para mencionar además empleos temporales formales del MTPE disponibles para jóvenes mientras estudia.\n"
-        "Construye la ruta práctica de MENOR TIEMPO POSIBLE adaptada a su horario y crea EXACTAMENTE 3 preguntas técnicas prácticas para validar su nivel real.\n"
-        f"CONTEXTO DE PERFILES (RAG):\n{ctx_rag}"
-    )
-
-    contenidos = [
-        f"Datos del postulante (anonimizado): {texto_limpio}\n"
-        f"Horas disponibles por semana: {horas_semanales}\n"
-        f"Franjas de horario libre: {horario_texto}"
-    ]
-    if archivo_bytes and mime_type:
-        contenidos.append(types.Part.from_bytes(data=archivo_bytes, mime_type=mime_type))
-
-    res_tools = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=contenidos,
-        config=types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            tools=[calcular_tiempo_ruta, consultar_empleo_joven_llamkasun],
-            temperature=0.2,
-        ),
-    )
-
-    tools_log = []
-    for msg in getattr(res_tools, "automatic_function_calling_history", None) or []:
-        for part in getattr(msg, "parts", None) or []:
-            if getattr(part, "function_call", None):
-                tools_log.append({"skill": part.function_call.name, "args": dict(part.function_call.args or {})})
-
-    res_json = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=f"Convierte esta ruta y mini-test al esquema JSON estricto requerido:\n\n{res_tools.text or ''}",
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=PlanRutaRapida,
-            temperature=0.0,
-        ),
-    )
-    plan = PlanRutaRapida.model_validate_json(res_json.text).model_dump()
-    audit = _auditoria_owasp("Agente 2: Coach Carrera", False, None, pii_log, texto_limpio, tools_log, citas)
-    return {"bloqueado": False, "motivo": None, "plan": plan, "auditoria": audit, "fragmentos": fragmentos}
