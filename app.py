@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 import streamlit as st
 from dotenv import load_dotenv
 from agentes import crear_cliente, ejecutar_agente_escudo, ejecutar_agente_coach
@@ -6,14 +7,20 @@ from rag_engine import SimpleRAGEngine
 
 load_dotenv()
 
-st.set_page_config(page_title="Mi primera Chamba", page_icon="🛡️", layout="wide")
-from pathlib import Path
+st.set_page_config(
+    page_title="Mi Primera Chamba — Protección Laboral Inteligente",
+    layout="wide",
+)
+
 
 def cargar_css(ruta_archivo: str):
     ruta = Path(__file__).parent / ruta_archivo
     css = ruta.read_text(encoding="utf-8")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
 cargar_css("styles.css")
+
 
 @st.cache_resource(show_spinner="Cargando base oficial RAG...")
 def init_sistema():
@@ -26,10 +33,9 @@ def init_sistema():
 try:
     client, rag_engine, total_chunks = init_sistema()
 except Exception as e:
-    st.error(f"Error al iniciar: {e}. Revisa tu archivo .env con GEMINI_API_KEY.")
+    st.error(f"Error al iniciar: {e}. Revisa tu archivo .env o Secrets con GEMINI_API_KEY.")
     st.stop()
 
-# Memoria de sesión
 for clave, default in [
     ("auditorias", []),
     ("rate_times", []),
@@ -44,7 +50,6 @@ for clave, default in [
 
 
 def check_rate_limit(max_pm: int = 12) -> bool:
-    """OWASP LLM10: frena abuso o consumo desmedido de API."""
     ahora = time.time()
     st.session_state.rate_times = [t for t in st.session_state.rate_times if ahora - t < 60]
     if len(st.session_state.rate_times) >= max_pm:
@@ -53,7 +58,6 @@ def check_rate_limit(max_pm: int = 12) -> bool:
     return True
 
 
-# Barra lateral:
 with st.sidebar:
     st.header("Demos en 1 clic")
     if st.button("1. Estafa: Paga para trabajar + Phishing", use_container_width=True):
@@ -80,80 +84,171 @@ with st.sidebar:
         st.session_state.demo_horas = 8
 
     st.divider()
-    st.caption("Protección activa: OWASP LLM01, LLM02, LLM06, LLM09, LLM10 • Ley N.° 29733 • Data MTPE (ODC-By 1.0)")
+    st.caption("Protección activa: OWASP LLM01, LLM02, LLM06, LLM09, LLM10 | Ley N.° 29733 | Data MTPE (ODC-By 1.0)")
 
-st.title("Mi primera Chamba")
-st.caption("Sistema Multi-Agente para Jóvenes en Perú: Escudo contra Estafas/Explotación Laboral + Ruta Acelerada según tu Horario")
+st.markdown("""
+<div class="brand-header">
+    <div class="brand-icon">MC</div>
+    <div>
+        <div class="brand-overline">PROTECCIÓN LABORAL INTELIGENTE</div>
+        <h1 class="brand-title">Mi Primera <span>Chamba</span></h1>
+    </div>
+</div>
+<div class="brand-subtitle">Escudo contra estafas y explotación laboral para jóvenes en Perú.</div>
+""", unsafe_allow_html=True)
 
-k1, k2, k3 = st.columns(3)
-k1.metric("Privacidad PII (Ley 29733)", "Activa", "Anonimización local")
-k2.metric("Base Oficial RAG", f"{total_chunks} fragmentos", "Similitud coseno ≥ 0.35")
-k3.metric("Auditorías OWASP", len(st.session_state.auditorias), "Sandbox solo lectura")
+st.markdown(f"""
+<div class="kpi-strip">
+    <div class="kpi-item">
+        <div>
+            <div class="kpi-label">Privacidad PII (Ley 29733)</div>
+            <div class="kpi-value">Activa</div>
+        </div>
+        <span class="kpi-badge dot-green">Anonimizado local</span>
+    </div>
+    <div class="kpi-item">
+        <div>
+            <div class="kpi-label">Base oficial MTPE</div>
+            <div class="kpi-value">{total_chunks} fragmentos</div>
+        </div>
+        <span class="kpi-badge dot-green">Fuentes verificadas</span>
+    </div>
+    <div class="kpi-item">
+        <div>
+            <div class="kpi-label">Auditorías OWASP</div>
+            <div class="kpi-value">{len(st.session_state.auditorias)} registros</div>
+        </div>
+        <span class="kpi-badge dot-coral">Sandbox solo lectura</span>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 tab1, tab2, tab3 = st.tabs([
-    "Agente 1: Escudo Ofertas, Links y Ley MTPE",
-    "Agente 2: Ruta según tu Horario + Test Técnico",
-    "Agente 3: Auditor OWASP y Privacidad",
+    "Escudo de ofertas",
+    "Ruta profesional",
+    "Auditoría y privacidad",
 ])
 
-# ==========================================================
-# PESTAÑA 1: AGENTE 1 (el escudod y la activación)
-
 with tab1:
-    st.subheader("Escanea una oferta laboral, captura de WhatsApp o enlace sospechoso")
-    archivo_oferta = st.file_uploader("Sube captura de oferta laboral o contrato (PNG/JPG/PDF)", type=["png", "jpg", "jpeg", "pdf"])
-    texto_oferta = st.text_area("O pega el mensaje, oferta, RUC o link recibido:", value=st.session_state.demo_oferta, height=110)
+    st.markdown("""
+    <div class="section-eyebrow">ESCÁNER DE DOCUMENTOS</div>
+    <h2 class="hero-headline">Revisa antes de <span>aceptar.</span></h2>
+    <p class="hero-desc">
+        Selecciona el tipo de documento que recibiste o pega el mensaje/enlace. Analizaremos señales de fraude,
+        datos sensibles y cláusulas sospechosas.
+    </p>
+    """, unsafe_allow_html=True)
 
-    if st.button("Escanear y Aprender a Protegerme", type="primary", use_container_width=True):
+    col1, col2 = st.columns(2, gap="large")
+    with col1:
+        st.markdown("""
+        <div class="upload-card">
+            <div class="card-top">
+                <span class="card-tag">ENTRADA 01</span>
+                <div class="card-badge-blue">01</div>
+            </div>
+            <div class="card-title">Oferta laboral</div>
+            <div class="card-sub">Captura o documento con la propuesta de trabajo.</div>
+        </div>
+        """, unsafe_allow_html=True)
+        archivo_oferta = st.file_uploader(
+            "Sube captura de oferta laboral (PNG/JPG/PDF)",
+            type=["png", "jpg", "jpeg", "pdf"],
+            label_visibility="collapsed",
+            key="up_oferta",
+        )
+
+    with col2:
+        st.markdown("""
+        <div class="upload-card purple">
+            <div class="card-top">
+                <span class="card-tag">ENTRADA 02</span>
+                <div class="card-badge-purple">02</div>
+            </div>
+            <div class="card-title">Contrato laboral</div>
+            <div class="card-sub">Documento contractual antes de firmarlo.</div>
+        </div>
+        """, unsafe_allow_html=True)
+        archivo_contrato = st.file_uploader(
+            "Sube contrato laboral (PNG/JPG/PDF)",
+            type=["png", "jpg", "jpeg", "pdf"],
+            label_visibility="collapsed",
+            key="up_contrato",
+        )
+
+    texto_oferta = st.text_area(
+        "O pega el mensaje, oferta, RUC o link recibido:",
+        value=st.session_state.demo_oferta,
+        height=110,
+    )
+
+    _, col_btn, _ = st.columns([1.1, 1.2, 1.1])
+    with col_btn:
+        escanear = st.button("Escanear y Aprender a Protegerme", type="primary", use_container_width=True)
+
+    if escanear:
+        archivo_activo = archivo_oferta or archivo_contrato
         if not check_rate_limit():
-            st.error("🚦 Rate Limit alcanzado (OWASP LLM10). Espera unos segundos.")
-        elif not archivo_oferta and not texto_oferta.strip():
+            st.error("Rate Limit alcanzado (OWASP LLM10). Espera unos segundos.")
+        elif not archivo_activo and not texto_oferta.strip():
             st.warning("Pega una oferta o sube una captura para analizar.")
         else:
             with st.spinner("Agente 1 escaneando URLs, RUC, reglas MTPE y Agente 3 auditando privacidad..."):
-                res = ejecutar_agente_escudo(
-                    client,
-                    rag_engine,
-                    texto_oferta,
-                    archivo_oferta.read() if archivo_oferta else None,
-                    archivo_oferta.type if archivo_oferta else None,
-                )
-                st.session_state.auditorias.insert(0, res["auditoria"])
+                try:
+                    res = ejecutar_agente_escudo(
+                        client,
+                        rag_engine,
+                        texto_oferta,
+                        archivo_activo.getvalue() if archivo_activo else None,
+                        archivo_activo.type if archivo_activo else None,
+                    )
+                except Exception as e:
+                    st.error(f"No se pudo conectar con Gemini API. Verifica tu clave en Secrets o el nombre del modelo. Detalle: {e}")
+                    res = None
 
-                if res["bloqueado"]:
-                    st.error(f"ATAQUE BLOQUEADO (OWASP LLM01): {res['motivo']}")
-                else:
-                    rep = res["reporte"]
-                    niv = rep["nivel_riesgo"].upper()
-                    if niv == "ALTO":
-                        st.error(f"RIESGO ALTO ({rep['puntaje_riesgo']}/100) — {rep['categoria']}")
-                    elif niv == "MEDIO":
-                        st.warning(f"RIESGO MEDIO ({rep['puntaje_riesgo']}/100) — {rep['categoria']}")
+                if res:
+                    st.session_state.auditorias.insert(0, res["auditoria"])
+
+                    if res["bloqueado"]:
+                        st.error(f"ATAQUE BLOQUEADO (OWASP LLM01): {res['motivo']}")
                     else:
-                        st.success(f"RIESGO BAJO ({rep['puntaje_riesgo']}/100) — {rep['categoria']}")
+                        rep = res["reporte"]
+                        niv = rep["nivel_riesgo"].upper()
+                        if niv == "ALTO":
+                            st.error(f"RIESGO ALTO ({rep['puntaje_riesgo']}/100) — {rep['categoria']}")
+                        elif niv == "MEDIO":
+                            st.warning(f"RIESGO MEDIO ({rep['puntaje_riesgo']}/100) — {rep['categoria']}")
+                        else:
+                            st.success(f"RIESGO BAJO ({rep['puntaje_riesgo']}/100) — {rep['categoria']}")
 
-                    st.markdown(f"Resumen: {rep['resumen_sencillo']}")
-                    st.info(f"🎓 **Aprende a detectarlo (Educación Antifraude): {rep['tecnica_engano_explicada']}")
-                    st.warning(f"Marco Legal MTPE y Riesgos del Rubro: {rep['norma_mtpe_y_fuente']}")
+                        st.markdown(f"**Resumen:** {rep['resumen_sencillo']}")
+                        st.info(f"**Aprende a detectarlo (Educación Antifraude):** {rep['tecnica_engano_explicada']}")
+                        st.warning(f"**Marco Legal MTPE y Riesgos del Rubro:** {rep['norma_mtpe_y_fuente']}")
 
-                    c1, c2 = st.columns(2)
-                    with c1:
-                        st.markdown("Señales detectadas")
-                        for s in rep["senales_alerta"]:
-                            st.write(f"- {s}")
-                    with c2:
-                        st.markdown("Qué hacer ahora mismo?")
-                        for a in rep["acciones_inmediatas"]:
-                            st.write(f"- {a}")
+                        c1, c2 = st.columns(2)
+                        with c1:
+                            st.markdown("**Señales detectadas**")
+                            for s in rep["senales_alerta"]:
+                                st.write(f"- {s}")
+                        with c2:
+                            st.markdown("**¿Qué hacer ahora mismo?**")
+                            for a in rep["acciones_inmediatas"]:
+                                st.write(f"- {a}")
 
-                    if res["auditoria"]["owasp_llm06_tools_solo_lectura"]:
-                        st.caption(f"Skills ejecutadas (Function Calling): {res['auditoria']['owasp_llm06_tools_solo_lectura']}")
-                    if res["auditoria"]["owasp_llm02_pii_protegido"] != "Sin PII detectado":
-                        st.success(f"Privacy by Design: Se ocultó PII localmente antes de llamar a Gemini ({res['auditoria']['owasp_llm02_pii_protegido']}).")
+                        if res["auditoria"]["owasp_llm06_tools_solo_lectura"]:
+                            st.caption(f"Skills ejecutadas (Function Calling): {res['auditoria']['owasp_llm06_tools_solo_lectura']}")
+                        if res["auditoria"]["owasp_llm02_pii_protegido"] != "Sin PII detectado":
+                            st.success(f"Privacy by Design: Se ocultó PII localmente antes de llamar a Gemini ({res['auditoria']['owasp_llm02_pii_protegido']}).")
 
-# PESTAÑA 2: AGENTE 2 (RUTA POR HORARIO + MINI-TEST TÉCNICO)
 with tab2:
-    st.subheader("Logra tu primer empleo formal en el menor tiempo posible según tu horario")
+    st.markdown("""
+    <div class="section-eyebrow">COACH DE EMPLEABILIDAD</div>
+    <h2 class="hero-headline">Traza tu ruta <span>formal.</span></h2>
+    <p class="hero-desc">
+        Logra tu primer empleo formal en el menor tiempo posible según tu horario y valida tus bases técnicas.
+    </p>
+    """, unsafe_allow_html=True)
+
     col_a, col_b = st.columns(2)
     with col_a:
         puesto = st.selectbox(
@@ -168,26 +263,32 @@ with tab2:
 
     if st.button("Generar Mi Ruta Rápida + Test Técnico", type="primary", use_container_width=True):
         if not check_rate_limit():
-            st.error(" Rate Limit alcanzado.")
+            st.error("Rate Limit alcanzado (OWASP LLM10). Espera unos segundos.")
         elif not cv_file and not perfil_txt.strip():
             st.warning("Sube tu CV o escribe qué conocimientos tienes actualmente.")
         else:
             with st.spinner("Agente 2 calculando ruta mínima según tu horario, revisando Llamkasun MTPE y armando test técnico..."):
-                out = ejecutar_agente_coach(
-                    client,
-                    rag_engine,
-                    perfil_txt,
-                    puesto,
-                    horario_txt,
-                    horas_sem,
-                    cv_file.read() if cv_file else None,
-                    cv_file.type if cv_file else None,
-                )
-                st.session_state.auditorias.insert(0, out["auditoria"])
-                if out["bloqueado"]:
-                    st.error(f"ATAQUE BLOQUEADO: {out['motivo']}")
-                else:
-                    st.session_state.ultimo_plan = out
+                try:
+                    out = ejecutar_agente_coach(
+                        client,
+                        rag_engine,
+                        perfil_txt,
+                        puesto,
+                        horario_txt,
+                        horas_sem,
+                        cv_file.getvalue() if cv_file else None,
+                        cv_file.type if cv_file else None,
+                    )
+                except Exception as e:
+                    st.error(f"No se pudo generar la ruta con Gemini API. Detalle: {e}")
+                    out = None
+
+                if out:
+                    st.session_state.auditorias.insert(0, out["auditoria"])
+                    if out["bloqueado"]:
+                        st.error(f"ATAQUE BLOQUEADO: {out['motivo']}")
+                    else:
+                        st.session_state.ultimo_plan = out
 
     if st.session_state.ultimo_plan:
         plan = st.session_state.ultimo_plan["plan"]
@@ -197,23 +298,22 @@ with tab2:
         m2.metric("Nivel Actual Estimado", plan["nivel_actual_estimado"])
         m3.metric("Tiempo Mínimo con tu Horario", f"{plan['semanas_minimas']} semanas")
 
-        st.info(f"Estrategia para tu horario y empleos formales:** {plan['resumen_adaptado_horario']}")
+        st.info(f"**Estrategia para tu horario y empleos formales:** {plan['resumen_adaptado_horario']}")
 
         col_r1, col_r2 = st.columns(2)
         with col_r1:
-            st.markdown("Brechas técnicas a cerrar")
+            st.markdown("**Brechas técnicas a cerrar**")
             for b in plan["brechas_tecnicas"]:
                 st.write(f"- {b}")
         with col_r2:
-            st.markdown("Tu ruta optimizada semana a semana")
+            st.markdown("**Tu ruta optimizada semana a semana**")
             for paso in plan["ruta_semanal"]:
                 st.write(f"- {paso}")
 
         if plan["fuentes_usadas"]:
             st.caption(f"Fuentes RAG / MTPE usadas: {', '.join(plan['fuentes_usadas'])}")
 
-        # Mini-test interactivo para validar nivel real
-        st.markdown("Test Rápido de Validación Técnica (3 preguntas)")
+        st.markdown("### Test Rápido de Validación Técnica (3 preguntas)")
         respuestas_user = []
         for idx, q in enumerate(plan["mini_test"]):
             eleccion = st.radio(f"**{idx + 1}. {q['pregunta']}**", q["opciones"], index=None, key=f"quiz_q_{idx}")
@@ -238,10 +338,15 @@ with tab2:
             else:
                 st.warning(f"Resultado: {aciertos}/3. Sigue el plan desde la Semana 1 respetando tus bloques horarios para llegar firme a entrevistas.")
 
-# PESTAÑA 3: AGENTE 3 (AUDITOR OWASP LLM)
-
 with tab3:
-    st.subheader("Trazabilidad en Vivo del Agente Auditor (OWASP LLM & Ley 29733)")
+    st.markdown("""
+    <div class="section-eyebrow">OWASP LLM TOP 10 & LEY N.° 29733</div>
+    <h2 class="hero-headline">Seguridad desde el <span>diseño.</span></h2>
+    <p class="hero-desc">
+        Trazabilidad en vivo del Agente Auditor: anonimización de PII, bloqueos de Prompt Injection y fuentes citadas.
+    </p>
+    """, unsafe_allow_html=True)
+
     if not st.session_state.auditorias:
         st.info("Ejecuta el Agente 1 o el Agente 2 para auditar privacidad, herramientas y seguridad en tiempo real.")
     for i, a in enumerate(st.session_state.auditorias, 1):
