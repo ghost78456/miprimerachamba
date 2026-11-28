@@ -1,0 +1,258 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&family=Space+Grotesk:wght@700&display=swap');
+
+.stApp {
+    background: radial-gradient(circle at 12% 0%, rgba(59, 130, 246, 0.12) 0%, #080C14 42%, #060910 100%);
+    color: #F8FAFC;
+    font-family: 'Inter', sans-serif;
+}
+/* class css falta? */
+.block-container {
+    max-width: 1120px;
+    padding-top: 2.2rem;
+    padding-bottom: 4rem;
+}
+header[data-testid="stHeader"] { background: transparent; }
+
+/* ── 1. HEADER ── */
+.brand-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 0.6rem;
+}
+.brand-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(59,130,246,0.22), rgba(16,22,34,0.95));
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    box-shadow: 0 0 24px rgba(59, 130, 246, 0.18);
+}
+.brand-overline {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #60A5FA;
+    margin-bottom: 2px;
+}
+.brand-title {
+    font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+    font-size: 2.15rem;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+    margin: 0;
+    color: #FFFFFF;
+}
+.brand-title span {
+    background: linear-gradient(90deg, #60A5FA 0%, #3B82F6 55%, #818CF8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.brand-subtitle {
+    font-size: 0.96rem;
+    color: #94A3B8;
+    margin-top: 0.35rem;
+    margin-bottom: 1.8rem;
+}
+
+/* ── 2. BARRA DE ESTADO ── */
+.kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: rgba(16, 22, 34, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 2rem;
+    backdrop-filter: blur(10px);
+}
+.kpi-item {
+    padding: 1.15rem 1.4rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+.kpi-item:last-child { border-right: none; }
+.kpi-label {
+    font-size: 0.78rem;
+    color: #64748B;
+    margin-bottom: 6px;
+    font-weight: 500;
+}
+.kpi-value {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #F8FAFC;
+    letter-spacing: -0.02em;
+}
+.kpi-badge {
+    font-size: 0.75rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.dot-green { color: #34D399; }
+.dot-coral { color: #F87171; }
+
+/* ── 3. PESTAÑAS MINIMALISTAS  ── */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 2rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 0;
+    margin-bottom: 2rem;
+}
+.stTabs [data-baseweb="tab"] {
+    background: transparent !important;
+    border: none !important;
+    color: #64748B !important;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.92rem;
+    font-weight: 500;
+    padding: 0.65rem 0.1rem 0.85rem 0.1rem;
+}
+.stTabs [aria-selected="true"] {
+    color: #FFFFFF !important;
+    font-weight: 600;
+}
+.stTabs [data-baseweb="tab-highlight"] {
+    background-color: #3B82F6 !important;
+    height: 2px !important;
+}
+
+/* ── 4. HERO SECTION  ── */
+.section-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #60A5FA;
+    margin-bottom: 0.6rem;
+}
+.section-eyebrow::before {
+    content: "";
+    width: 18px;
+    height: 2px;
+    background: #3B82F6;
+    display: inline-block;
+}
+.hero-headline {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 2.85rem;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    color: #FFFFFF;
+    margin: 0 0 0.75rem 0;
+}
+.hero-headline span { color: #4F8BFF; }
+.hero-desc {
+    font-size: 0.98rem;
+    color: #94A3B8;
+    max-width: 600px;
+    line-height: 1.55;
+    margin-bottom: 2rem;
+}
+
+/* ── 5. TARJETAS DE ENTRADAs ── */
+.upload-card {
+    background: linear-gradient(180deg, rgba(17, 24, 39, 0.72) 0%, rgba(12, 17, 29, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    padding: 1.45rem 1.5rem 0.9rem 1.5rem;
+    transition: all 0.25s ease;
+    margin-bottom: 0.5rem;
+}
+.upload-card:hover {
+    border-color: rgba(59, 130, 246, 0.45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(59, 130, 246, 0.15);
+    transform: translateY(-2px);
+}
+.upload-card.purple:hover {
+    border-color: rgba(168, 85, 247, 0.45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(168, 85, 247, 0.15);
+}
+.card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.65rem;
+}
+.card-tag {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: #64748B;
+    text-transform: uppercase;
+}
+.card-badge-blue {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(59, 130, 246, 0.28);
+    color: #60A5FA;
+    display: flex; align-items: center; justify-content: center;
+}
+.card-badge-purple {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(168, 85, 247, 0.14);
+    border: 1px solid rgba(168, 85, 247, 0.28);
+    color: #C084FC;
+    display: flex; align-items: center; justify-content: center;
+}
+.card-title {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    margin: 0 0 0.25rem 0;
+}
+.card-sub {
+    font-size: 0.85rem;
+    color: #94A3B8;
+    margin: 0 0 1rem 0;
+}
+
+/* Dropzone de Streamlit */
+[data-testid="stFileUploaderDropzone"] {
+    background: rgba(8, 12, 20, 0.65) !important;
+    border: 1px dashed rgba(255, 255, 255, 0.14) !important;
+    border-radius: 14px !important;
+    padding: 1.4rem 1rem !important;
+    transition: all 0.2s ease !important;
+}
+[data-testid="stFileUploaderDropzone"]:hover {
+    border-color: #3B82F6 !important;
+    background: rgba(59, 130, 246, 0.06) !important;
+}
+
+/* ── 6. BOTÓN CTA principal── */
+div.stButton > button[kind="primary"] {
+    background: linear-gradient(135deg, #1E293B 0%, #111827 100%);
+    color: #F8FAFC;
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    border-radius: 12px;
+    padding: 0.72rem 2.2rem;
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: all 0.25s ease;
+}
+div.stButton > button[kind="primary"]:hover {
+    background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+    border-color: #60A5FA;
+    box-shadow: 0 0 24px rgba(59, 130, 246, 0.4);
+    transform: translateY(-1px);
+}
