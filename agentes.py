@@ -15,7 +15,28 @@ from tools_mtpe import (
     consultar_empleo_joven_llamkasun,
 )
 
-MODELO_GEMINI = "gemini-2.5-flash"
+# Lista de modelos en orden de preferencia.
+# Si defines GEMINI_MODEL en Secrets/.env, ese se prueba primero.
+MODELOS_PREFERIDOS = [m for m in [
+    os.getenv("GEMINI_MODEL", "").strip(),
+    "gemini-3.7-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+] if m]
+
+
+def generar_con_respaldo(client, **kwargs):
+    """Prueba cada modelo de la lista; si uno da 404 (retirado), pasa al siguiente."""
+    ultimo_error = None
+    for modelo in MODELOS_PREFERIDOS:
+        try:
+            return client.models.generate_content(model=modelo, **kwargs)
+        except Exception as e:
+            ultimo_error = e
+            if "404" in str(e) or "NOT_FOUND" in str(e):
+                continue
+            raise
+    raise ultimo_error
 
 
 class ReporteEscudo(BaseModel):
@@ -97,8 +118,8 @@ def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str | None, 
     if archivo_bytes and mime_type:
         contenidos.append(types.Part.from_bytes(data=archivo_bytes, mime_type=mime_type))
 
-    res_tools = client.models.generate_content(
-        model=MODELO_GEMINI,
+    res_tools = generar_con_respaldo(
+        client,
         contents=contenidos,
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
@@ -113,8 +134,8 @@ def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str | None, 
             if getattr(part, "function_call", None):
                 tools_log.append({"skill": part.function_call.name, "args": dict(part.function_call.args or {})})
 
-    res_json = client.models.generate_content(
-        model=MODELO_GEMINI,
+    res_json = generar_con_respaldo(
+        client,
         contents=f"Convierte este análisis al JSON estricto requerido:\n\n{res_tools.text or ''}",
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -167,8 +188,8 @@ def ejecutar_agente_coach(
     if archivo_bytes and mime_type:
         contenidos.append(types.Part.from_bytes(data=archivo_bytes, mime_type=mime_type))
 
-    res_tools = client.models.generate_content(
-        model=MODELO_GEMINI,
+    res_tools = generar_con_respaldo(
+        client,
         contents=contenidos,
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
@@ -183,8 +204,8 @@ def ejecutar_agente_coach(
             if getattr(part, "function_call", None):
                 tools_log.append({"skill": part.function_call.name, "args": dict(part.function_call.args or {})})
 
-    res_json = client.models.generate_content(
-        model=MODELO_GEMINI,
+    res_json = generar_con_respaldo(
+        client,
         contents=f"Convierte esta ruta y mini-test al esquema JSON estricto requerido:\n\n{res_tools.text or ''}",
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
