@@ -1,0 +1,25 @@
+[GUÍA OFICIAL BASE - EMPLEO JUSTO, LEYES MTPE Y PREVENCIÓN DE ESTAFAS LABORALES PERÚ]
+
+1. MODALIDADES COMUNES DE ESTAFA LABORAL Y PHISHING:
+- Estafa de "paga para entrar a trabajar": Es ILEGAL que una empresa exija depósitos previos por uniforme, examen médico, fotocheck, capacitación o activación de cuenta para acceder a un empleo.
+- Estafa de "trabajo rápido con sueldo irreal": Promesas de ganar S/ 200 a S/ 500 diarios sin experiencia ni entrevista formal dando "likes", reseñas o tareas desde casa, contactando solo por WhatsApp/Telegram o links acortados.
+- Phishing laboral: Enlaces con dominios sospechosos (.xyz, .top, .click, acortadores bit.ly) o que imitan portales oficiales (mtpe, sunat, bancos) para robar contraseñas, DNI o dinero.
+
+2. DERECHOS LABORALES MÍNIMOS CONTRA LA EXPLOTACIÓN JUVENIL (MTPE):
+- Remuneración Mínima Vital (RMV): Ningún trabajo a jornada completa (8 horas diarias / 48 semanales) puede pagar por debajo de la RMV vigente (S/ 1,130 referencial).
+- Periodo de prueba: El periodo de prueba SIEMPRE es remunerado. Es ilegal decir "trabaja gratis una semana a prueba".
+- Contratos y beneficios REMYPE:
+  * Microempresa (hasta 150 UIT): RMV, jornada máx. 48h, 15 días de vacaciones al año y SIS o EsSalud.
+  * Pequeña empresa (150 a 1700 UIT): RMV, 15 días de vacaciones, media gratificación (julio y diciembre), CTS (15 días/año) y EsSalud.
+  * Régimen General: RMV, 30 días de vacaciones, 2 gratificaciones completas y CTS completa.
+- Retención de documentos: Ningún empleador puede retener el DNI original del trabajador ni cobrar multas arbitrarias del sueldo.
+- Seguridad y Salud en el Trabajo (Ley N.° 29783): En rubros de alto riesgo (construcción, minería, manufactura, transporte), el empleador debe entregar Equipos de Protección Personal (EPP) gratuitos y contar con Seguro Complementario de Trabajo de Riesgo (SCTR).
+
+3. PROTECCIÓN DE DATOS PERSONALES (LEY N.° 29733):
+- Al postular, el joven no debe enviar claves bancarias, fotos de tarjetas ni datos sensibles por chats no verificados. Las plataformas deben minimizar y proteger datos identificables (DNI, teléfono, correo).
+
+4. PERFILES TÉCNICOS DE REFERENCIA PARA PRIMERA CHAMBA (RESKILLING RÁPIDO):
+- Analista SOC Junior / Ciberseguridad: Fundamentos de redes (TCP/IP, DNS, HTTP), Linux básico, análisis de logs/SIEM, conceptos OWASP Top 10 y detección de phishing. Tiempo base estimado: 45-60 horas enfocadas.
+- Soporte TI / Mesa de Ayuda Junior: Diagnóstico Windows/Linux, redes locales básicas, tickets, respaldo de datos y seguridad básica de usuarios. Tiempo base estimado: 30-40 horas enfocadas.
+- Desarrollador Junior (Python/Web): Lógica de programación, Git/GitHub, consumo de APIs REST/JSON, bases de datos SQL básicas y 1 proyecto funcional en portafolio. Tiempo base estimado: 50-70 horas enfocadas.
+- Asistente Administrativo / Digital MYPE: Excel intermedio, facturación electrónica básica SUNAT, organización documental, atención digital y prevención de fraudes. Tiempo base estimado: 25-35 horas enfocadas.
