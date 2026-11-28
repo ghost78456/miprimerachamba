@@ -53,6 +53,7 @@ def crear_cliente() -> genai.Client:
         return genai.Client(vertexai=True, api_key=api_key)
     return genai.Client(api_key=api_key)
 
+
 def _auditoria_owasp(modulo: str, bloqueado: bool, motivo: str | None, pii_log: list, texto_enviado: str, tools: list, citas: list) -> dict:
     return {
         "modulo": modulo,
@@ -66,7 +67,8 @@ def _auditoria_owasp(modulo: str, bloqueado: bool, motivo: str | None, pii_log: 
     }
 
 
-def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str, archivo_bytes: bytes | None = None, mime_type: str | None = None) -> dict:
+def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str | None, archivo_bytes: bytes | None = None, mime_type: str | None = None) -> dict:
+    texto = texto or ""
     texto_limpio, pii_log = anonimizar_pii(texto)
     inj = detectar_prompt_injection(texto)
 
@@ -102,7 +104,7 @@ def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str, archivo
             system_instruction=system_prompt,
             tools=[escanear_url_phishing, validar_ruc_peru, auditar_oferta_mtpe, consultar_riesgos_mtpe],
             temperature=0.1,
-        )
+        ),
     )
 
     tools_log = []
@@ -135,7 +137,7 @@ def ejecutar_agente_coach(
     archivo_bytes: bytes | None = None,
     mime_type: str | None = None,
 ) -> dict:
-    texto_completo = f"Perfil: {perfil_cv} | Puesto: {puesto_objetivo} | Horario: {horario_texto}"
+    texto_completo = f"Perfil: {perfil_cv or ''} | Puesto: {puesto_objetivo or ''} | Horario: {horario_texto or ''}"
     texto_limpio, pii_log = anonimizar_pii(texto_completo)
     inj = detectar_prompt_injection(texto_completo)
 
