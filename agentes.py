@@ -95,13 +95,13 @@ def ejecutar_agente_escudo(client: genai.Client, rag_engine, texto: str, archivo
         contenidos.append(types.Part.from_bytes(data=archivo_bytes, mime_type=mime_type))
 
     res_tools = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=contenidos,
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
             tools=[escanear_url_phishing, validar_ruc_peru, auditar_oferta_mtpe, consultar_riesgos_mtpe],
             temperature=0.1,
-        ),
+        )
     )
 
     tools_log = []
