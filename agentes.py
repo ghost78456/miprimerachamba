@@ -1,4 +1,5 @@
 ﻿import os
+import streamlit as st
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
@@ -45,10 +46,18 @@ class PlanRutaRapida(BaseModel):
     mini_test: list[PreguntaTest] = Field(description="Exactamente 3 preguntas técnicas para validar si realmente domina las bases del puesto")
 
 
+
+
 def crear_cliente() -> genai.Client:
-    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    api_key = ""
+    try:
+        api_key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
+    except Exception:
+        pass
     if not api_key:
-        raise ValueError("Falta GEMINI_API_KEY en el archivo .env")
+        api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        raise ValueError("Falta GEMINI_API_KEY en .env o Secrets")
     if api_key.startswith("AQ."):
         return genai.Client(vertexai=True, api_key=api_key)
     return genai.Client(api_key=api_key)
