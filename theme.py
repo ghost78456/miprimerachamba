@@ -1,24 +1,32 @@
 """
-theme.py · Identidad visual, fondo 3D de partículas y escena WebGL para Mi Primera Chamba
-Compatible con Streamlit Cloud (https://share.streamlit.io/) sin dependencias extra.
+theme.py · Diseño fiel al prototipo 1024x1960 para Mi Primera Chamba en Streamlit Cloud.
+Incluye:
+- Fondo 3D de puntos bokeh con morphing por scroll + barra de progreso de lectura.
+- Escena Hero 3D WebGL (Three.js r128 PBR): mano humana anatómica + mano robótica titanio/carbono,
+  destello energético, retirada amplia, barra de navegación y título flotante en Bricolage Grotesque.
+- Línea luminosa + marquesina editorial, túnel cinético en Canvas, métricas con cápsulas deslizantes
+  y tarjetas en abanico 3D.
 """
+import base64
 from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
 PALETTE = {
-    "bg_base": "#080C14",
+    "bg_main": "#080C14",
     "bg_card": "#101622",
+    "bg_elevated": "#151E30",
     "primary": "#3B82F6",
     "primary_light": "#60A5FA",
     "primary_soft": "#93C5FD",
     "text_main": "#F8FAFC",
-    "text_muted": "#94A3B8",
+    "text_muted": "#CBD5E1",
+    "text_soft": "#94A3B8",
 }
 
 
 def cargar_css(ruta_css: str = "styles.css") -> None:
-    """Carga la hoja de estilos externa de forma segura."""
+    """Inyecta la hoja de estilos principal sin errores de ruta en Streamlit Cloud."""
     archivo = Path(__file__).resolve().parent / ruta_css
     if archivo.exists():
         css = archivo.read_text(encoding="utf-8")
@@ -26,22 +34,33 @@ def cargar_css(ruta_css: str = "styles.css") -> None:
 
 
 def render_fondo_particulas() -> None:
-    """Renderiza el campo 3D de puntos detrás de la app sin colapsar #root."""
-    html = """
+    """
+    Inyecta el fondo 3D de puntos luminosos bokeh (morphing por scroll) y la barra fina
+    de progreso superior detrás de #root, evitando colapsos de altura en share.streamlit.io.
+    """
+    html = r"""
     <script>
     (function () {
         try {
             const win = window.parent;
             const doc = win.document;
 
+            // Limpia instancias previas para evitar fugas de memoria en reruns de Streamlit
             if (win.__mpcBgRaf) {
                 win.cancelAnimationFrame(win.__mpcBgRaf);
                 win.__mpcBgRaf = null;
             }
-            const viejo = doc.getElementById("mpc-bg-particles");
-            if (viejo) viejo.remove();
+            if (win.__mpcBgResize) {
+                win.removeEventListener("resize", win.__mpcBgResize);
+            }
+            if (win.__mpcBgMouse) {
+                win.removeEventListener("mousemove", win.__mpcBgMouse);
+            }
 
-            // Asegura altura completa en html, body y #root para evitar colapso a 0px
+            const viejoCanvas = doc.getElementById("mpc-bg-particles");
+            if (viejoCanvas) viejoCanvas.remove();
+
+            // Garantiza altura completa en html, body y #root (evita colapso a 0px en Streamlit Cloud)
             doc.documentElement.style.height = "100%";
             doc.body.style.height = "100%";
             doc.body.style.minHeight = "100vh";
@@ -59,7 +78,6 @@ def render_fondo_particulas() -> None:
                 pointerEvents: "none",
                 background: "transparent"
             });
-
             doc.body.insertBefore(canvas, doc.body.firstChild);
 
             const root = doc.getElementById("root");
@@ -74,91 +92,191 @@ def render_fondo_particulas() -> None:
                 });
             }
 
-            const ctx = canvas.getContext("2d");
-            const COLORS = ["#3B82F6", "#60A5FA", "#93C5FD", "#F8FAFC"];
-            let w = 0, h = 0, dpr = Math.min(win.devicePixelRatio || 1, 2);
+            // Barra fina de progreso de lectura en la parte superior
+            let progressBar = doc.getElementById("mpc-scroll-progress");
+            if (!progressBar) {
+                progressBar = doc.createElement("div");
+                progressBar.id = "mpc-scroll-progress";
+                Object.assign(progressBar.style, {
+                    position: "fixed",
+                    top: "0",
+                    left: "0",
+                    width: "0%",
+                    height: "3px",
+                    background: "linear-gradient(90deg, #3B82F6, #93C5FD)",
+                    boxShadow: "0 0 12px rgba(59, 130, 246, 0.78)",
+                    zIndex: "99999",
+                    pointerEvents: "none",
+                    transition: "width 0.08s linear"
+                });
+                doc.body.appendChild(progressBar);
+            }
 
+            const ctx = canvas.getContext("2d");
+            const prefersReduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const COLORS = ["#3B82F6", "#3B82F6", "#60A5FA", "#60A5FA", "#93C5FD", "#2563EB", "#F8FAFC"];
+
+            // Sprites pre-renderizados tipo bokeh (60 FPS estables)
+            const sprites = COLORS.map((hex) => {
+                const sc = doc.createElement("canvas");
+                sc.width = 32;
+                sc.height = 32;
+                const sctx = sc.getContext("2d");
+                const g = sctx.createRadialGradient(16, 16, 1.5, 16, 16, 15);
+                g.addColorStop(0, "#FFFFFF");
+                g.addColorStop(0.28, hex);
+                g.addColorStop(0.68, hex + "55");
+                g.addColorStop(1, hex + "00");
+                sctx.fillStyle = g;
+                sctx.beginPath();
+                sctx.arc(16, 16, 15, 0, Math.PI * 2);
+                sctx.fill();
+                return sc;
+            });
+
+            const COUNT = 760;
+            const particles = [];
+            for (let i = 0; i < COUNT; i++) {
+                // Formación A: esfera orbital
+                const u = Math.random();
+                const v = Math.random();
+                const theta = u * Math.PI * 2;
+                const phi = Math.acos(2 * v - 1);
+                const radA = 260 + Math.random() * 440;
+                const ax = radA * Math.sin(phi) * Math.cos(theta) * 1.35;
+                const ay = radA * Math.cos(phi) * 0.92;
+                const az = radA * Math.sin(phi) * Math.sin(theta);
+
+                // Formación B: matriz estructural 3D
+                const layer = i % 10;
+                const col = Math.floor(i / 10) % 10;
+                const depth = Math.floor(i / 100);
+                const bx = (col - 4.5) * 68 + (Math.random() - 0.5) * 8;
+                const by = (layer - 4.5) * 54 + (Math.random() - 0.5) * 8;
+                const bz = (depth - 3.5) * 76 + (Math.random() - 0.5) * 10;
+
+                // Formación C: enjambre galáctico ondulante
+                const angC = (i / COUNT) * Math.PI * 14;
+                const rC = 110 + (i / COUNT) * 560;
+                const cx = Math.cos(angC) * rC * 1.25;
+                const cy = Math.sin(angC * 0.5) * 260 + (Math.random() - 0.5) * 180;
+                const cz = Math.sin(angC) * rC;
+
+                particles.push({
+                    x: ax, y: ay, z: az,
+                    ax, ay, az,
+                    bx, by, bz,
+                    cx, cy, cz,
+                    size: 1.8 + Math.random() * 4.2,
+                    sprite: sprites[i % sprites.length],
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+
+            let mx = 0, my = 0, tmx = 0, tmy = 0;
+            win.__mpcBgMouse = (e) => {
+                tmx = (e.clientX / Math.max(1, win.innerWidth) - 0.5) * 0.42;
+                tmy = (e.clientY / Math.max(1, win.innerHeight) - 0.5) * 0.28;
+            };
+            win.addEventListener("mousemove", win.__mpcBgMouse);
+
+            let w = 0, h = 0;
             function resize() {
-                w = win.innerWidth;
-                h = win.innerHeight;
+                const dpr = Math.min(win.devicePixelRatio || 1, 2);
+                w = win.innerWidth || 1024;
+                h = win.innerHeight || 900;
                 canvas.width = Math.floor(w * dpr);
                 canvas.height = Math.floor(h * dpr);
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             }
-            resize();
-            if (win.__mpcBgResize) {
-                win.removeEventListener("resize", win.__mpcBgResize);
-            }
             win.__mpcBgResize = resize;
             win.addEventListener("resize", resize);
+            resize();
 
-            const N = 220;
-            const pts = Array.from({ length: N }, (_, i) => {
-                const phi = Math.acos(1 - (2 * (i + 0.5)) / N);
-                const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-                return {
-                    sx: Math.sin(phi) * Math.cos(theta),
-                    sy: Math.cos(phi),
-                    sz: Math.sin(phi) * Math.sin(theta),
-                    fx: (Math.random() - 0.5) * 2.4,
-                    fy: (Math.random() - 0.5) * 1.8,
-                    fz: (Math.random() - 0.5) * 2.0,
-                    r: 1.2 + Math.random() * 2.1,
-                    col: COLORS[i % COLORS.length],
-                    phase: Math.random() * Math.PI * 2
-                };
-            });
-
-            let t = 0;
-            function draw() {
-                t += 0.0055;
-                ctx.clearRect(0, 0, w, h);
-
+            function getScrollProgress() {
                 const candidates = [
                     doc.querySelector('[data-testid="stMain"]'),
                     doc.querySelector('[data-testid="stAppViewContainer"]'),
                     doc.documentElement
                 ].filter(Boolean);
-                const scroller = candidates.find(el => el.scrollHeight > el.clientHeight + 5) || candidates[0];
-                const maxS = Math.max(1, (scroller.scrollHeight || h) - h);
-                const s = Math.min(1, Math.max(0, (scroller.scrollTop || win.scrollY || 0) / maxS));
+                const scroller = candidates.find(el => el.scrollHeight > el.clientHeight + 8) || doc.documentElement;
+                const maxS = Math.max(1, (scroller.scrollHeight || h) - (scroller.clientHeight || h));
+                const top = scroller === doc.documentElement ? (win.scrollY || doc.documentElement.scrollTop || 0) : scroller.scrollTop;
+                return Math.min(1, Math.max(0, top / maxS));
+            }
 
-                const cx = w * 0.5;
-                const cy = h * 0.5;
-                const scale = Math.min(w, h) * 0.38;
-                const cosY = Math.cos(t * 0.7 + s * 1.4);
-                const sinY = Math.sin(t * 0.7 + s * 1.4);
+            function draw(now) {
+                ctx.clearRect(0, 0, w, h);
 
-                for (const p of pts) {
-                    const bx = p.sx * (1 - s) + p.fx * s;
-                    const by = p.sy * (1 - s) + p.fy * s + Math.sin(t + p.phase) * 0.04;
-                    const bz = p.sz * (1 - s) + p.fz * s;
+                const scrollP = getScrollProgress();
+                if (progressBar) {
+                    progressBar.style.width = (scrollP * 100).toFixed(1) + "%";
+                }
 
-                    const rx = bx * cosY - bz * sinY;
-                    const rz = bx * sinY + bz * cosY;
-                    const depth = 2.6 / (2.6 - rz);
-                    const px = cx + rx * scale * depth;
-                    const py = cy + by * scale * depth;
-                    const rad = Math.max(0.7, p.r * depth);
-                    const alpha = Math.min(0.82, Math.max(0.14, (depth - 0.55) * 0.72));
+                const t = now * 0.00032;
+                const cycle = prefersReduced ? 0.15 : (scrollP * 1.65 + (Math.sin(t * 0.65) * 0.5 + 0.5) * 0.35);
+                const m1 = Math.min(1, Math.max(0, cycle));
+                const m2 = Math.min(1, Math.max(0, cycle - 1));
 
-                    ctx.beginPath();
-                    ctx.fillStyle = p.col;
+                mx += (tmx - mx) * 0.04;
+                my += (tmy - my) * 0.04;
+
+                const rotY = (prefersReduced ? 0.25 : t * 0.68 + scrollP * 1.9) + mx;
+                const rotX = (prefersReduced ? 0.1 : Math.sin(t * 0.45) * 0.22 + scrollP * 0.45) + my;
+                const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+                const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+                const fov = 760;
+                const cx0 = w * 0.5;
+                const cy0 = h * 0.48;
+
+                ctx.globalCompositeOperation = "lighter";
+
+                for (let i = 0; i < COUNT; i++) {
+                    const p = particles[i];
+                    const tx1 = p.ax + (p.bx - p.ax) * m1;
+                    const ty1 = p.ay + (p.by - p.ay) * m1;
+                    const tz1 = p.az + (p.bz - p.az) * m1;
+
+                    const tx = tx1 + (p.cx - tx1) * m2;
+                    const ty = ty1 + (p.cy - ty1) * m2;
+                    const tz = tz1 + (p.cz - tz1) * m2;
+
+                    p.x += (tx - p.x) * 0.055;
+                    p.y += (ty - p.y) * 0.055;
+                    p.z += (tz - p.z) * 0.055;
+
+                    const wave = prefersReduced ? 0 : Math.sin(now * 0.0012 + p.phase) * 5;
+                    const px = p.x;
+                    const py = p.y + wave;
+                    const pz = p.z;
+
+                    const rx = px * cosY - pz * sinY;
+                    const rz1 = px * sinY + pz * cosY;
+                    const ry = py * cosX - rz1 * sinX;
+                    const rz = py * sinX + rz1 * cosX + 680;
+
+                    if (rz < 60) continue;
+                    const scale = fov / rz;
+                    const sx = cx0 + rx * scale;
+                    const sy = cy0 + ry * scale;
+
+                    if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
+
+                    const drawSize = p.size * scale * 2.25;
+                    const alpha = Math.min(0.86, Math.max(0.08, scale * 0.72));
                     ctx.globalAlpha = alpha;
-                    ctx.shadowColor = p.col;
-                    ctx.shadowBlur = rad * 3.2;
-                    ctx.arc(px, py, rad, 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.drawImage(p.sprite, sx - drawSize * 0.5, sy - drawSize * 0.5, drawSize, drawSize);
                 }
 
                 ctx.globalAlpha = 1;
-                ctx.shadowBlur = 0;
+                ctx.globalCompositeOperation = "source-over";
                 win.__mpcBgRaf = win.requestAnimationFrame(draw);
             }
 
-            draw();
+            win.__mpcBgRaf = win.requestAnimationFrame(draw);
         } catch (err) {
-            console.warn("Fondo de partículas desactivado:", err);
+            console.warn("Fondo 3D desactivado:", err);
         }
     })();
     </script>
@@ -174,742 +292,1326 @@ def _buscar_imagen_hero(nombre_imagen: str) -> Path | None:
     return None
 
 
+@st.cache_data(show_spinner=False)
+def _imagen_a_data_uri(ruta_str: str) -> str:
+    p = Path(ruta_str)
+    ext = p.suffix.lower().lstrip(".") or "png"
+    mime = "jpeg" if ext in ("jpg", "jpeg") else ext
+    b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+    return f"data:image/{mime};base64,{b64}"
+
+
 def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
     """
-    Escena 3D WebGL (Three.js PBR):
-    Acto 1: Mano humana anatómica + mano robótica acercándose hasta el destello #3B82F6.
-    Acto 2: Retirada lateral amplia y revelado flotante de 'Mi Primera Chamba'.
+    Portada 3D WebGL idéntica al prototipo 1024x1960:
+    - Mano humana anatómica (palma esculpida, tendones, membranas interdigitales y uñas PBR)
+    - Mano robótica articulada (titanio cepillado, carbono, servos y anillo LED #3B82F6)
+    - Botones conectados al scroll real de Streamlit + modo foto opcional si existe la imagen.
     """
     encontrada = _buscar_imagen_hero(nombre_imagen)
+    foto_uri = _imagen_a_data_uri(str(encontrada)) if encontrada else ""
 
-    hero_html = """<!DOCTYPE html>
+    hero_html = r"""<!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: transparent;
-    color: #F8FAFC;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  }
-  .stage {
-    position: relative;
-    width: 100%;
-    height: 540px;
-    border-radius: 26px;
-    overflow: hidden;
-    background:
-      radial-gradient(ellipse 68% 60% at 50% 48%, rgba(59, 130, 246, 0.16) 0%, rgba(16, 22, 34, 0.72) 55%, rgba(8, 12, 20, 0.94) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-    user-select: none;
-  }
-  #three-canvas {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    cursor: grab;
-  }
-  #three-canvas:active { cursor: grabbing; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --primary: #3B82F6;
+      --primary-light: #60A5FA;
+      --text-main: #F8FAFC;
+      --text-muted: #CBD5E1;
+      --text-soft: #94A3B8;
+      --border-soft: rgba(148, 163, 184, 0.20);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      color: var(--text-main);
+      font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
 
-  .center-overlay {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 0 28px;
-    pointer-events: none;
-    opacity: 0;
-    transform: translateY(16px) scale(0.96);
-    transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1), transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
-    z-index: 3;
-  }
-  .center-overlay.visible {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  .title-aura {
-    position: absolute;
-    width: min(520px, 80vw);
-    height: 180px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(59, 130, 246, 0.28) 0%, rgba(59, 130, 246, 0) 70%);
-    filter: blur(26px);
-    z-index: -1;
-    opacity: 0.75;
-  }
-  .hero-brand {
-    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
-    font-size: clamp(2.6rem, 6.2vw, 4.7rem);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.04;
-    text-shadow: 0 10px 34px rgba(8, 12, 20, 0.85);
-    display: inline-flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.24em;
-  }
-  .w-first {
-    display: inline-block;
-    font-weight: 700;
-    background: linear-gradient(180deg, #FFFFFF 0%, #CBD5E1 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .w-second {
-    display: inline-block;
-    font-weight: 800;
-    background: linear-gradient(110deg, #93C5FD 0%, #3B82F6 48%, #60A5FA 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 22px rgba(59, 130, 246, 0.42));
-  }
-  .hero-beam {
-    width: 0;
-    height: 2px;
-    margin: 18px auto 16px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, transparent 0%, #60A5FA 50%, transparent 100%);
-    box-shadow: 0 0 16px rgba(96, 165, 250, 0.75);
-    transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
-  }
-  .center-overlay.visible .hero-beam {
-    width: min(320px, 60vw);
-  }
-  .hero-sub {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: clamp(1rem, 1.9vw, 1.24rem);
-    font-weight: 400;
-    letter-spacing: 0.08em;
-    color: #CBD5E1;
-    text-shadow: 0 4px 18px rgba(8, 12, 20, 0.9);
-  }
+    .hero-theatre {
+      position: relative;
+      width: 100%;
+      height: 610px;
+      border-radius: 26px;
+      background:
+        radial-gradient(ellipse 68% 60% at 50% 48%, rgba(59, 130, 246, 0.14) 0%, rgba(16, 22, 34, 0.56) 52%, rgba(8, 12, 20, 0.72) 100%);
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.52);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 28px 26px;
+      user-select: none;
+    }
 
-  /* Flotación suave que inicia después de apartarse las manos */
-  .title-floating .hero-brand {
-    animation: titleFloatY 4.6s ease-in-out infinite;
-  }
-  .title-floating .w-first {
-    animation: wordWave 4.6s ease-in-out infinite;
-  }
-  .title-floating .w-second {
-    animation: wordWave 4.6s ease-in-out 0.45s infinite;
-  }
-  .title-floating .title-aura {
-    animation: auraPulse 4.6s ease-in-out infinite;
-  }
-  @keyframes titleFloatY {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-9px); }
-  }
-  @keyframes wordWave {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-4px); }
-  }
-  @keyframes auraPulse {
-    0%, 100% { opacity: 0.65; transform: scale(1); }
-    50% { opacity: 1; transform: scale(1.08); }
-  }
+    #hands3dCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      cursor: grab;
+      touch-action: pan-y;
+    }
+    #hands3dCanvas:active { cursor: grabbing; }
 
-  .replay-btn {
-    position: absolute;
-    right: 18px;
-    bottom: 16px;
-    z-index: 5;
-    background: rgba(16, 22, 34, 0.72);
-    color: #CBD5E1;
-    border: 1px solid rgba(96, 165, 250, 0.32);
-    border-radius: 999px;
-    padding: 7px 14px;
-    font-size: 0.8rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    cursor: pointer;
-    backdrop-filter: blur(8px);
-    transition: background 0.2s, color 0.2s, border-color 0.2s;
-  }
-  .replay-btn:hover {
-    background: rgba(59, 130, 246, 0.24);
-    color: #F8FAFC;
-    border-color: #60A5FA;
-  }
+    .photo-hands-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .photo-hands-layer.active { opacity: 1; }
+    .photo-half {
+      position: absolute;
+      top: 52%;
+      height: 76%;
+      width: auto;
+      max-width: 52%;
+      object-fit: contain;
+      filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.75));
+      will-change: transform;
+    }
+    .photo-half.left { left: 0; }
+    .photo-half.right { right: 0; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .title-floating .hero-brand,
-    .title-floating .w-first,
-    .title-floating .w-second,
-    .title-floating .title-aura { animation: none !important; }
-  }
-</style>
+    /* Navegación superior */
+    .hero-nav {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      opacity: 0;
+      transform: translateY(-14px);
+      transition: opacity 0.9s ease 0.15s, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+    }
+    .hero-theatre.revealed .hero-nav {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .nav-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Sora', sans-serif;
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: #F8FAFC;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(16, 22, 34, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      backdrop-filter: blur(10px);
+    }
+    .nav-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--primary-light);
+      box-shadow: 0 0 12px var(--primary);
+    }
+    .nav-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(16, 22, 34, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.20);
+      backdrop-filter: blur(10px);
+    }
+    .nav-pill-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: 'Sora', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .nav-pill-btn:hover,
+    .nav-pill-btn.active {
+      background: rgba(59, 130, 246, 0.24);
+      color: #FFFFFF;
+    }
+
+    /* Titular central SIN escudo, tipografía Bricolage Grotesque + aura y onda */
+    .hero-headline-layer {
+      position: relative;
+      z-index: 8;
+      text-align: center;
+      pointer-events: none;
+      margin: auto 0;
+      padding: 12px 16px;
+      opacity: 0;
+      transform: translateY(26px) scale(0.94);
+      filter: blur(10px);
+      transition:
+        opacity 1.1s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 1.1s cubic-bezier(0.16, 1, 0.3, 1),
+        filter 0.95s ease;
+    }
+    .hero-theatre.revealed .hero-headline-layer {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+    .title-aura {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: min(680px, 92%);
+      height: 195px;
+      transform: translate(-50%, -50%) scale(0.8);
+      background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.30) 0%, rgba(96, 165, 250, 0.11) 42%, transparent 72%);
+      filter: blur(24px);
+      z-index: -1;
+      opacity: 0;
+      transition: opacity 1.3s ease 0.15s, transform 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+    }
+    .hero-theatre.revealed .title-aura {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    .hero-headline-layer h1 {
+      font-family: 'Bricolage Grotesque', 'Sora', sans-serif;
+      font-size: clamp(3.15rem, 7.0vw, 5.35rem);
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      line-height: 0.98;
+      margin: 0;
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: baseline;
+      gap: 0.18em;
+      font-optical-sizing: auto;
+      filter: drop-shadow(0 18px 40px rgba(4, 8, 18, 0.96)) drop-shadow(0 0 30px rgba(59, 130, 246, 0.34));
+      will-change: transform, filter;
+    }
+    .hero-title-main {
+      display: inline-block;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      background: linear-gradient(180deg, #FFFFFF 18%, #F1F5F9 64%, #CBD5E1 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      will-change: transform;
+    }
+    .hero-title-accent {
+      display: inline-block;
+      font-weight: 800;
+      letter-spacing: -0.05em;
+      background: linear-gradient(112deg, #DBEAFE 0%, #60A5FA 28%, #3B82F6 48%, #F8FAFC 62%, #60A5FA 82%, #3B82F6 100%);
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: titleSheen 5.5s ease-in-out infinite;
+      will-change: transform;
+    }
+
+    @keyframes titleSheen {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    .hero-theatre.title-floating .hero-headline-layer h1 {
+      animation: titleFloatY 4.4s ease-in-out infinite;
+    }
+    .hero-theatre.title-floating .hero-title-main {
+      animation: wordWave 3.8s ease-in-out infinite;
+    }
+    .hero-theatre.title-floating .hero-title-accent {
+      animation: titleSheen 5.5s ease-in-out infinite, wordWave 3.8s ease-in-out 0.45s infinite;
+    }
+    .hero-theatre.title-floating .title-aura {
+      animation: auraBreathe 4.4s ease-in-out infinite;
+    }
+    .hero-theatre.title-floating .title-beam {
+      animation: beamPulse 4.4s ease-in-out infinite;
+    }
+    .hero-theatre.title-floating .hero-tagline {
+      animation: taglineFloat 4.4s ease-in-out 0.25s infinite;
+    }
+
+    @keyframes titleFloatY {
+      0%, 100% {
+        transform: translateY(0px);
+        filter: drop-shadow(0 16px 38px rgba(3, 6, 16, 0.96)) drop-shadow(0 0 26px rgba(59, 130, 246, 0.28));
+      }
+      50% {
+        transform: translateY(-11px);
+        filter: drop-shadow(0 24px 44px rgba(3, 6, 16, 0.92)) drop-shadow(0 0 42px rgba(96, 165, 250, 0.52));
+      }
+    }
+    @keyframes wordWave {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes auraBreathe {
+      0%, 100% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+      50% { opacity: 1; transform: translate(-50%, -54%) scale(1.1); }
+    }
+    @keyframes beamPulse {
+      0%, 100% { opacity: 0.85; transform: scaleX(1); }
+      50% { opacity: 1; transform: scaleX(1.08); }
+    }
+    @keyframes taglineFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .title-beam {
+      width: min(330px, 70%);
+      height: 2px;
+      margin: 18px auto 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.45) 22%, #93C5FD 50%, rgba(96, 165, 250, 0.45) 78%, transparent 100%);
+      box-shadow: 0 0 18px rgba(59, 130, 246, 0.78);
+      transform: scaleX(0);
+      opacity: 0;
+      transition: transform 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.25s, opacity 0.8s ease 0.25s;
+    }
+    .hero-theatre.revealed .title-beam {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    .hero-tagline {
+      display: block;
+      margin-top: 16px;
+      font-family: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', sans-serif;
+      font-size: clamp(0.98rem, 1.55vw, 1.15rem);
+      font-weight: 400;
+      letter-spacing: 0.10em;
+      color: #CBD5E1;
+      text-shadow: 0 2px 16px rgba(4, 8, 18, 0.96);
+    }
+
+    /* Barra inferior del hero */
+    .hero-bottom-bar {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.9s ease 0.3s, transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.3s;
+    }
+    .hero-theatre.revealed .hero-bottom-bar {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .hero-cta-primary {
+      background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+      color: #FFFFFF;
+      border: 1px solid rgba(147, 197, 253, 0.55);
+      border-radius: 999px;
+      padding: 11px 24px;
+      font-family: 'Sora', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(59, 130, 246, 0.42);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .hero-cta-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 38px rgba(59, 130, 246, 0.58);
+    }
+    .hero-hint-chip {
+      font-size: 0.82rem;
+      color: var(--text-soft);
+      background: rgba(16, 22, 34, 0.72);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 8px 15px;
+      backdrop-filter: blur(8px);
+    }
+    .hero-mini-btn {
+      font-family: 'Sora', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #DBEAFE;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      border-radius: 999px;
+      padding: 8px 14px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .hero-mini-btn:hover {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    @media (max-width: 780px) {
+      .hero-theatre { height: 520px; padding: 14px 16px 18px; }
+      .hero-hint-chip { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
 </head>
 <body>
-  <div class="stage">
-    <canvas id="three-canvas"></canvas>
-    <div id="overlay" class="center-overlay">
-      <div class="title-aura"></div>
-      <div class="hero-brand">
-        <span class="w-first">Mi Primera</span>
-        <span class="w-second">Chamba</span>
-      </div>
-      <div class="hero-beam"></div>
-      <div class="hero-sub">Escudo contra estafas laborales</div>
+  <section class="hero-theatre" id="heroTheatre">
+    <canvas id="hands3dCanvas"></canvas>
+
+    <div class="photo-hands-layer" id="photoHandsLayer">
+      <img id="photoLeft" class="photo-half left" alt="Mano humana" />
+      <img id="photoRight" class="photo-half right" alt="Mano robótica" />
     </div>
-    <button id="replayBtn" class="replay-btn" type="button">↻ Repetir entrada</button>
-  </div>
 
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+    <header class="hero-nav">
+      <div class="nav-brand"><span class="nav-dot"></span> Mi Primera Chamba</div>
+      <nav class="nav-pill-group">
+        <button class="nav-pill-btn active" type="button" onclick="scrollParentTo('secEscanner')">Escáner</button>
+        <button class="nav-pill-btn" type="button" onclick="scrollParentTo('secMetricas')">Respaldo MTPE</button>
+        <button class="nav-pill-btn" type="button" onclick="scrollParentTo('secAbanico')">Cómo protege</button>
+      </nav>
+    </header>
 
-const canvas = document.getElementById('three-canvas');
-const overlay = document.getElementById('overlay');
-const replayBtn = document.getElementById('replayBtn');
+    <div class="hero-headline-layer" id="heroTitleLayer">
+      <div class="title-aura" aria-hidden="true"></div>
+      <h1><span class="hero-title-main">Mi Primera</span><span class="hero-title-accent">Chamba</span></h1>
+      <div class="title-beam" aria-hidden="true"></div>
+      <div class="hero-tagline">Escudo contra estafas laborales</div>
+    </div>
 
-let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-} catch (e) {
-  overlay.classList.add('visible', 'title-floating');
-  throw e;
-}
+    <div class="hero-bottom-bar">
+      <button class="hero-cta-primary" type="button" onclick="scrollParentTo('secEscanner')">Revisar oferta ahora →</button>
+      <div class="hero-hint-chip">Arrastra sobre el fondo para girar la cámara 3D</div>
+      <button class="hero-mini-btn" id="btnReplay" type="button">▶ Repetir entrada 3D</button>
+      <button class="hero-mini-btn" id="btnTogglePhoto" type="button" style="display:none;">🖼️ Alternar foto real</button>
+    </div>
+  </section>
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+  <script>
+    const PHOTO_DATA_URI = "__PHOTO_DATA_URI__";
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 100);
-camera.position.set(0, 0.15, 11.2);
-
-function onResize() {
-  const rect = canvas.parentElement.getBoundingClientRect();
-  const w = Math.max(320, rect.width);
-  const h = Math.max(300, rect.height);
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-onResize();
-window.addEventListener('resize', onResize);
-
-// Iluminación de estudio equilibrada
-scene.add(new THREE.AmbientLight(0x94a3b8, 0.55));
-
-const warmKey = new THREE.DirectionalLight(0xffe7d1, 2.2);
-warmKey.position.set(-6, 5, 6);
-scene.add(warmKey);
-
-const coolKey = new THREE.DirectionalLight(0x93c5fd, 2.1);
-coolKey.position.set(6, 4.5, 6);
-scene.add(coolKey);
-
-const rimLight = new THREE.DirectionalLight(0x3b82f6, 1.45);
-rimLight.position.set(0, -4, -6);
-scene.add(rimLight);
-
-const sparkLight = new THREE.PointLight(0x60a5fa, 0, 10);
-sparkLight.position.set(0, 0.1, 1.2);
-scene.add(sparkLight);
-
-function makeSkinTexture() {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 256, 256);
-  g.addColorStop(0, '#e3b69b');
-  g.addColorStop(0.55, '#d59e80');
-  g.addColorStop(1, '#bf8568');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1800; i++) {
-    ctx.fillStyle = i % 2 ? 'rgba(255,235,220,0.05)' : 'rgba(120,65,45,0.045)';
-    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createOrganicPhalanx(rBase, rTip, length, isTip) {
-  const pts = [];
-  const steps = 14;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const y = t * length;
-    let r = rBase + (rTip - rBase) * t;
-    if (isTip && t > 0.72) {
-      const k = (t - 0.72) / 0.28;
-      r *= Math.cos(k * Math.PI * 0.48);
-    } else if (t < 0.12) {
-      r *= 0.92 + 0.08 * (t / 0.12);
+    function scrollParentTo(anchorId) {
+      try {
+        const el = window.parent.document.getElementById(anchorId);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (e) {}
     }
-    pts.push(new THREE.Vector2(Math.max(0.015, r), y));
-  }
-  const geo = new THREE.LatheGeometry(pts, 20);
-  geo.rotateZ(-Math.PI / 2);
-  return geo;
-}
 
-function buildHumanHand() {
-  const group = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({
-    map: makeSkinTexture(),
-    roughness: 0.62,
-    metalness: 0.02,
-  });
-  const nailMat = new THREE.MeshStandardMaterial({
-    color: 0xf6dcd2,
-    roughness: 0.26,
-    metalness: 0.05,
-  });
+    function makeSkinAlbedoTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, "#E7B9A2");
+      grad.addColorStop(0.38, "#DDA58B");
+      grad.addColorStop(0.72, "#CF9278");
+      grad.addColorStop(1, "#C3836A");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 24; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512, rad = 32 + Math.random() * 84;
+        const rg = ctx.createRadialGradient(x, y, 2, x, y, rad);
+        rg.addColorStop(0, i % 4 === 0 ? "rgba(155, 130, 145, 0.08)" : "rgba(218, 118, 98, 0.14)");
+        rg.addColorStop(1, "rgba(218, 118, 98, 0)");
+        ctx.fillStyle = rg;
+        ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+      for (let i = 0; i < 8500; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,238,228,0.055)" : "rgba(122,68,52,0.05)";
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.8, 1.8);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
 
-  const wrist = new THREE.Mesh(createOrganicPhalanx(0.68, 0.56, 2.3, false), skinMat);
-  wrist.position.set(-4.05, -0.18, 0);
-  wrist.scale.set(1, 0.78, 1.12);
-  group.add(wrist);
+    function makeSkinBump() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#808080"; ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 6500; i++) {
+        const v = 117 + Math.floor(Math.random() * 22);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5);
+      }
+      ctx.strokeStyle = "rgba(92,92,92,0.24)";
+      ctx.lineWidth = 1;
+      for (let y = 14; y < 256; y += 20) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(85, y + 3, 170, y - 3, 256, y);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
 
-  const palmShape = new THREE.Shape();
-  palmShape.moveTo(-1.85, -0.58);
-  palmShape.quadraticCurveTo(-0.9, -0.78, 0.1, -0.62);
-  palmShape.quadraticCurveTo(0.42, -0.35, 0.35, 0.38);
-  palmShape.quadraticCurveTo(-0.55, 0.64, -1.8, 0.52);
-  palmShape.closePath();
+    function makeNailTexture() {
+      const c = document.createElement("canvas");
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext("2d");
+      const g = ctx.createLinearGradient(0, 0, 128, 0);
+      g.addColorStop(0, "#F9ECE6");
+      g.addColorStop(0.24, "#E9B5A4");
+      g.addColorStop(0.80, "#E5B09E");
+      g.addColorStop(1, "#F7EAE2");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
 
-  const palmGeo = new THREE.ExtrudeGeometry(palmShape, {
-    depth: 0.48,
-    bevelEnabled: true,
-    bevelThickness: 0.22,
-    bevelSize: 0.18,
-    bevelSegments: 8,
-    curveSegments: 16
-  });
-  palmGeo.translate(0, 0, -0.24);
-  const palm = new THREE.Mesh(palmGeo, skinMat);
-  palm.rotation.x = 0.22;
-  group.add(palm);
+    function makeBrushedMetalBump() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#808080"; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y++) {
+        const v = 112 + Math.floor(Math.random() * 32);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(0, y, 256, 1);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
 
-  const fingers = [
-    { y: 0.36, z: 0.26, len: [0.82, 0.56, 0.44], r: 0.175, rotZ: 0.08, curl: [-0.05, -0.14, -0.16] },
-    { y: 0.10, z: 0.04, len: [0.88, 0.60, 0.45], r: 0.18, rotZ: -0.06, curl: [-0.14, -0.24, -0.24] },
-    { y: -0.18, z: -0.18, len: [0.80, 0.54, 0.42], r: 0.17, rotZ: -0.18, curl: [-0.22, -0.30, -0.26] },
-    { y: -0.44, z: -0.38, len: [0.64, 0.44, 0.36], r: 0.15, rotZ: -0.28, curl: [-0.28, -0.34, -0.28] },
-  ];
+    function createOrganicPhalanxGeo(len, rBase, rTip, isDistal) {
+      const pts = [];
+      const steps = 20;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        let r = rBase + (rTip - rBase) * t;
+        if (!isDistal) {
+          r *= (1.0 - 0.085 * Math.sin(t * Math.PI));
+          if (t < 0.16) r *= (0.97 + 0.05 * Math.sin((t / 0.16) * Math.PI * 0.5));
+          if (t > 0.84) r *= (1.0 + 0.045 * Math.sin(((t - 0.84) / 0.16) * Math.PI * 0.5));
+        } else {
+          if (t > 0.62) {
+            const k = (t - 0.62) / 0.38;
+            r = rTip * Math.sqrt(Math.max(0.001, 1 - k * k * 0.965));
+          } else {
+            r *= (1.0 - 0.04 * Math.sin((t / 0.62) * Math.PI));
+          }
+        }
+        pts.push(new THREE.Vector2(Math.max(0.004, r), t * len));
+      }
+      const geo = new THREE.LatheGeometry(pts, 32);
+      geo.rotateZ(-Math.PI / 2);
+      return geo;
+    }
 
-  fingers.forEach((f) => {
-    const base = new THREE.Group();
-    base.position.set(0.32, f.y, f.z);
-    base.rotation.z = f.rotZ;
+    function buildHumanHand3D(skinMat, nailMat) {
+      const root = new THREE.Group();
+      const joints = [];
 
-    let parent = base;
-    let curR = f.r;
-    f.len.forEach((segLen, idx) => {
-      const joint = new THREE.Group();
-      joint.rotation.z = f.curl[idx];
-      const nextR = curR * 0.84;
-      const seg = new THREE.Mesh(createOrganicPhalanx(curR, nextR, segLen, idx === 2), skinMat);
-      joint.add(seg);
+      const armPts = [
+        new THREE.Vector2(0.50, -3.3),
+        new THREE.Vector2(0.45, -2.3),
+        new THREE.Vector2(0.38, -1.45),
+        new THREE.Vector2(0.315, -0.78),
+        new THREE.Vector2(0.33, -0.34),
+        new THREE.Vector2(0.39, 0.06),
+        new THREE.Vector2(0.43, 0.28)
+      ];
+      const armGeo = new THREE.LatheGeometry(armPts, 40);
+      armGeo.rotateZ(-Math.PI / 2);
+      const arm = new THREE.Mesh(armGeo, skinMat);
+      arm.scale.set(1.0, 0.62, 1.14);
+      arm.position.set(-1.14, -0.22, 0.0);
+      arm.rotation.z = 0.15;
+      root.add(arm);
 
-      const knuckle = new THREE.Mesh(new THREE.SphereGeometry(curR * 0.98, 14, 14), skinMat);
-      joint.add(knuckle);
+      const ulna = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), skinMat);
+      ulna.scale.set(1.3, 0.75, 0.9);
+      ulna.position.set(-0.96, -0.02, -0.30);
+      root.add(ulna);
 
-      if (idx === 2) {
-        const nail = new THREE.Mesh(new THREE.BoxGeometry(segLen * 0.46, 0.04, nextR * 1.18), nailMat);
-        nail.position.set(segLen * 0.66, nextR * 0.72, 0);
-        nail.rotation.z = -0.12;
-        joint.add(nail);
+      const palmGeo = new THREE.SphereGeometry(0.70, 44, 32);
+      const posAttr = palmGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        let vx = posAttr.getX(i);
+        let vy = posAttr.getY(i);
+        let vz = posAttr.getZ(i);
+        const widthFactor = 1.0 + 0.24 * (vx / 0.70);
+        vz *= 0.94 * widthFactor;
+        vx *= 1.16;
+        vy *= 0.36;
+        const palmHollow = Math.exp(-((vx - 0.05) * (vx - 0.05) * 4.5 + vz * vz * 4.5));
+        if (vy < 0) vy += 0.08 * palmHollow;
+        else vy += 0.045 * Math.cos(vz * 1.8) * (1 - Math.abs(vx) * 0.4);
+        vy += vz * 0.08;
+        posAttr.setXYZ(i, vx, vy, vz);
+      }
+      palmGeo.computeVertexNormals();
+      const palm = new THREE.Mesh(palmGeo, skinMat);
+      palm.position.set(-0.24, 0.00, 0.0);
+      palm.rotation.set(0.06, 0.02, 0.09);
+      root.add(palm);
+
+      const thenar = new THREE.Mesh(new THREE.SphereGeometry(0.36, 30, 24), skinMat);
+      thenar.scale.set(1.38, 0.62, 0.88);
+      thenar.position.set(-0.34, -0.17, 0.33);
+      thenar.rotation.set(0.24, 0.24, -0.20);
+      root.add(thenar);
+
+      const hypo = new THREE.Mesh(new THREE.SphereGeometry(0.31, 26, 20), skinMat);
+      hypo.scale.set(1.42, 0.52, 0.76);
+      hypo.position.set(-0.28, -0.15, -0.35);
+      hypo.rotation.z = 0.07;
+      root.add(hypo);
+
+      const thumbWebCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.08, -0.22, 0.42),
+        new THREE.Vector3(0.14, -0.06, 0.38),
+        new THREE.Vector3(0.36, 0.14, 0.28)
+      ]);
+      const thumbWeb = new THREE.Mesh(new THREE.TubeGeometry(thumbWebCurve, 16, 0.105, 16, false), skinMat);
+      thumbWeb.scale.set(1.0, 0.72, 0.92);
+      root.add(thumbWeb);
+
+      const knuckleTargets = [
+        [0.44, 0.18, 0.27],
+        [0.47, 0.14, 0.05],
+        [0.41, 0.07, -0.18],
+        [0.31, -0.02, -0.39]
+      ];
+      knuckleTargets.forEach((kt) => {
+        const tCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.78, 0.02, kt[2] * 0.42),
+          new THREE.Vector3(-0.18, 0.15 + kt[1] * 0.25, kt[2] * 0.78),
+          new THREE.Vector3(kt[0] - 0.04, kt[1] + 0.03, kt[2])
+        ]);
+        const tendon = new THREE.Mesh(new THREE.TubeGeometry(tCurve, 14, 0.068, 12, false), skinMat);
+        tendon.scale.set(1.0, 0.55, 1.15);
+        root.add(tendon);
+      });
+
+      for (let i = 0; i < knuckleTargets.length - 1; i++) {
+        const a = knuckleTargets[i], b = knuckleTargets[i + 1];
+        const web = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 14), skinMat);
+        web.scale.set(1.35, 0.55, 1.15);
+        web.position.set((a[0] + b[0]) * 0.5 - 0.02, (a[1] + b[1]) * 0.5 - 0.03, (a[2] + b[2]) * 0.5);
+        root.add(web);
       }
 
-      parent.add(joint);
-      const tipAnchor = new THREE.Group();
-      tipAnchor.position.set(segLen * 0.94, 0, 0);
-      joint.add(tipAnchor);
-      parent = tipAnchor;
-      curR = nextR;
-    });
-    group.add(base);
-  });
+      function addAnatomicalFinger(basePos, baseRot, segSpecs, isThumb) {
+        let parent = root;
+        const fingerJoints = [];
 
-  const thumb = new THREE.Group();
-  thumb.position.set(-0.52, -0.54, 0.34);
-  thumb.rotation.set(0.35, -0.22, -0.48);
-  const t1 = new THREE.Mesh(createOrganicPhalanx(0.24, 0.20, 0.72, false), skinMat);
-  thumb.add(t1);
-  const t2 = new THREE.Mesh(createOrganicPhalanx(0.19, 0.15, 0.56, true), skinMat);
-  t2.position.set(0.68, 0, 0);
-  t2.rotation.z = 0.24;
-  thumb.add(t2);
-  group.add(thumb);
+        const knuckle = new THREE.Mesh(new THREE.SphereGeometry(segSpecs[0].r1 * 1.14, 24, 18), skinMat);
+        knuckle.scale.set(1.18, 0.82, 1.05);
+        knuckle.position.set(basePos[0] - 0.07, basePos[1] + 0.01, basePos[2]);
+        root.add(knuckle);
 
-  group.rotation.set(0.08, 0.18, -0.04);
-  return group;
-}
+        segSpecs.forEach((sp, idx) => {
+          const isDistal = idx === segSpecs.length - 1;
+          const pivot = new THREE.Group();
+          if (idx === 0) {
+            pivot.position.set(basePos[0], basePos[1], basePos[2]);
+            pivot.rotation.set(baseRot[0], baseRot[1], baseRot[2]);
+          } else {
+            pivot.position.set(segSpecs[idx - 1].len * 0.91, 0, 0);
+            pivot.rotation.z = sp.curl;
+          }
+          parent.add(pivot);
 
-function buildRobotHand() {
-  const group = new THREE.Group();
-  const titaniumMat = new THREE.MeshStandardMaterial({
-    color: 0xdbeafe,
-    roughness: 0.24,
-    metalness: 0.84,
-  });
-  const carbonMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.48,
-    metalness: 0.55,
-  });
-  const glowMat = new THREE.MeshStandardMaterial({
-    color: 0x60a5fa,
-    emissive: 0x3b82f6,
-    emissiveIntensity: 1.9,
-    roughness: 0.2,
-  });
+          const jointBridge = new THREE.Mesh(new THREE.SphereGeometry(sp.r1 * 0.99, 24, 18), skinMat);
+          jointBridge.scale.set(1.18, 0.84, 0.96);
+          pivot.add(jointBridge);
 
-  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.72, 2.35, 24), titaniumMat);
-  forearm.rotation.z = Math.PI / 2;
-  forearm.position.set(2.95, -0.15, 0);
-  group.add(forearm);
+          const ph = new THREE.Mesh(createOrganicPhalanxGeo(sp.len, sp.r1, sp.r2, isDistal), skinMat);
+          ph.scale.set(1.0, 0.83, 1.02);
+          pivot.add(ph);
 
-  const ledRing = new THREE.Mesh(new THREE.TorusGeometry(0.59, 0.045, 12, 32), glowMat);
-  ledRing.rotation.y = Math.PI / 2;
-  ledRing.position.set(1.88, -0.15, 0);
-  group.add(ledRing);
+          if (isDistal) {
+            const pad = new THREE.Mesh(new THREE.SphereGeometry(sp.r2 * 0.98, 22, 16), skinMat);
+            pad.scale.set(1.38, 0.68, 0.95);
+            pad.position.set(sp.len * 0.60, -sp.r2 * 0.25, 0);
+            pivot.add(pad);
 
-  const core = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.18, 0.56), carbonMat);
-  core.position.set(0.88, -0.05, 0);
-  group.add(core);
+            const nail = new THREE.Mesh(new THREE.SphereGeometry(sp.r2 * 0.78, 22, 16), nailMat);
+            nail.scale.set(1.38, 0.16, 0.82);
+            nail.position.set(sp.len * 0.67, sp.r2 * 0.64, 0);
+            nail.rotation.z = isThumb ? -0.10 : -0.06;
+            pivot.add(nail);
+          }
 
-  const dorsalPlate = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.04, 0.66), titaniumMat);
-  dorsalPlate.position.set(0.88, -0.02, 0.04);
-  group.add(dorsalPlate);
-
-  const rFingers = [
-    { y: 0.36, z: 0.25, len: [0.82, 0.56, 0.44], rotZ: -0.06, curl: [0.06, 0.14, 0.16] },
-    { y: 0.08, z: 0.03, len: [0.86, 0.58, 0.45], rotZ: 0.08, curl: [0.16, 0.25, 0.24] },
-    { y: -0.19, z: -0.18, len: [0.78, 0.52, 0.41], rotZ: 0.19, curl: [0.24, 0.30, 0.26] },
-    { y: -0.44, z: -0.37, len: [0.64, 0.44, 0.34], rotZ: 0.28, curl: [0.30, 0.34, 0.28] },
-  ];
-
-  rFingers.forEach((f) => {
-    const base = new THREE.Group();
-    base.position.set(0.02, f.y, f.z);
-    base.rotation.z = f.rotZ;
-
-    let parent = base;
-    let r = 0.155;
-    f.len.forEach((segLen, idx) => {
-      const joint = new THREE.Group();
-      joint.rotation.z = f.curl[idx];
-
-      const servo = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r * 0.92, r * 1.9, 14), carbonMat);
-      servo.rotation.x = Math.PI / 2;
-      joint.add(servo);
-
-      const plate = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.85, Math.max(0.15, segLen - r * 1.3), 8, 14), titaniumMat);
-      plate.rotation.z = Math.PI / 2;
-      plate.position.set(-segLen * 0.5, 0, 0);
-      joint.add(plate);
-
-      if (idx === 0) {
-        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, r * 2.05, 10), glowMat);
-        pin.rotation.x = Math.PI / 2;
-        joint.add(pin);
+          fingerJoints.push({ pivot, baseCurl: idx === 0 ? baseRot[2] : sp.curl });
+          parent = pivot;
+        });
+        joints.push(fingerJoints);
       }
 
-      parent.add(joint);
-      const nextAnchor = new THREE.Group();
-      nextAnchor.position.set(-segLen * 0.95, 0, 0);
-      joint.add(nextAnchor);
-      parent = nextAnchor;
-      r *= 0.86;
-    });
-    group.add(base);
-  });
+      addAnatomicalFinger([0.44, 0.19, 0.27], [0.02, -0.04, 0.08], [
+        { len: 0.78, r1: 0.144, r2: 0.122, curl: 0 },
+        { len: 0.56, r1: 0.120, r2: 0.102, curl: -0.07 },
+        { len: 0.45, r1: 0.101, r2: 0.084, curl: -0.05 }
+      ], false);
+      addAnatomicalFinger([0.47, 0.14, 0.05], [0.01, -0.01, -0.15], [
+        { len: 0.83, r1: 0.146, r2: 0.124, curl: 0 },
+        { len: 0.59, r1: 0.122, r2: 0.104, curl: -0.24 },
+        { len: 0.45, r1: 0.102, r2: 0.084, curl: -0.17 }
+      ], false);
+      addAnatomicalFinger([0.41, 0.06, -0.18], [-0.04, 0.03, -0.33], [
+        { len: 0.73, r1: 0.136, r2: 0.116, curl: 0 },
+        { len: 0.53, r1: 0.114, r2: 0.096, curl: -0.34 },
+        { len: 0.41, r1: 0.094, r2: 0.078, curl: -0.22 }
+      ], false);
+      addAnatomicalFinger([0.31, -0.03, -0.39], [-0.08, 0.06, -0.46], [
+        { len: 0.59, r1: 0.120, r2: 0.102, curl: 0 },
+        { len: 0.43, r1: 0.100, r2: 0.084, curl: -0.40 },
+        { len: 0.35, r1: 0.082, r2: 0.068, curl: -0.24 }
+      ], false);
+      addAnatomicalFinger([-0.04, -0.25, 0.48], [0.28, -0.26, -0.15], [
+        { len: 0.66, r1: 0.170, r2: 0.146, curl: 0 },
+        { len: 0.54, r1: 0.144, r2: 0.120, curl: -0.13 }
+      ], true);
 
-  const thumb = new THREE.Group();
-  thumb.position.set(0.65, -0.54, 0.34);
-  thumb.rotation.set(0.32, 0.22, 0.52);
-  const rt1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.48, 8, 14), titaniumMat);
-  rt1.rotation.z = Math.PI / 2;
-  rt1.position.set(-0.36, 0, 0);
-  thumb.add(rt1);
-  const rt2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.38, 8, 14), carbonMat);
-  rt2.rotation.z = Math.PI / 2 - 0.24;
-  rt2.position.set(-0.92, 0.08, 0);
-  thumb.add(rt2);
-  group.add(thumb);
+      return { root, joints };
+    }
 
-  group.rotation.set(0.08, -0.18, 0.04);
-  return group;
-}
+    function buildRobotHand3D(titaniumMat, carbonMat, accentMat) {
+      const root = new THREE.Group();
+      const joints = [];
 
-const leftHand = buildHumanHand();
-const rightHand = buildRobotHand();
-scene.add(leftHand, rightHand);
+      const forearmGeo = new THREE.CylinderGeometry(0.36, 0.52, 2.75, 28);
+      forearmGeo.rotateZ(Math.PI / 2);
+      const forearm = new THREE.Mesh(forearmGeo, titaniumMat);
+      forearm.scale.set(1.0, 0.74, 1.08);
+      forearm.position.set(1.75, -0.22, 0);
+      forearm.rotation.z = -0.16;
+      root.add(forearm);
 
-const sparkCore = new THREE.Mesh(
-  new THREE.SphereGeometry(0.14, 24, 24),
-  new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0 })
-);
-sparkCore.position.set(0, 0.22, 0.35);
-scene.add(sparkCore);
+      const wristRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 16, 40), accentMat);
+      wristRing.rotation.y = Math.PI / 2;
+      wristRing.position.set(0.84, -0.06, 0);
+      root.add(wristRing);
 
-const shockRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.16, 0.22, 48),
-  new THREE.MeshBasicMaterial({ color: 0x60a5fa, side: THREE.DoubleSide, transparent: true, opacity: 0 })
-);
-shockRing.position.set(0, 0.22, 0.35);
-scene.add(shockRing);
+      const wristCore = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.30, 0.48, 22), carbonMat);
+      wristCore.rotation.z = Math.PI / 2;
+      wristCore.position.set(0.78, -0.06, 0);
+      root.add(wristCore);
 
-const pCount = 90;
-const pPos = new Float32Array(pCount * 3);
-for (let i = 0; i < pCount; i++) {
-  pPos[i * 3] = (Math.random() - 0.5) * 14;
-  pPos[i * 3 + 1] = (Math.random() - 0.5) * 7;
-  pPos[i * 3 + 2] = (Math.random() - 0.5) * 6 - 1;
-}
-const pGeo = new THREE.BufferGeometry();
-pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-const pCloud = new THREE.Points(
-  pGeo,
-  new THREE.PointsMaterial({ color: 0x60a5fa, size: 0.06, transparent: true, opacity: 0.55 })
-);
-scene.add(pCloud);
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.36, 0.98), titaniumMat);
+      chassis.position.set(0.16, 0.02, 0);
+      chassis.rotation.z = -0.08;
+      root.add(chassis);
 
-let targetRotX = 0, targetRotY = 0;
-let isDrag = false, prevX = 0, prevY = 0;
+      const dorsalPlate = new THREE.Mesh(new THREE.SphereGeometry(0.58, 28, 20), titaniumMat);
+      dorsalPlate.scale.set(1.16, 0.38, 0.90);
+      dorsalPlate.position.set(0.14, 0.12, 0);
+      root.add(dorsalPlate);
 
-canvas.addEventListener('pointerdown', (e) => { isDrag = true; prevX = e.clientX; prevY = e.clientY; });
-window.addEventListener('pointerup', () => { isDrag = false; });
-window.addEventListener('pointermove', (e) => {
-  if (isDrag) {
-    targetRotY = Math.max(-0.45, Math.min(0.45, targetRotY + (e.clientX - prevX) * 0.004));
-    targetRotX = Math.max(-0.25, Math.min(0.25, targetRotX + (e.clientY - prevY) * 0.004));
-    prevX = e.clientX; prevY = e.clientY;
-  }
-});
+      const coreNode = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 16), accentMat);
+      coreNode.scale.set(1.3, 0.4, 1.3);
+      coreNode.position.set(0.16, 0.28, 0);
+      root.add(coreNode);
 
-let startTime = performance.now();
-function resetIntro() {
-  startTime = performance.now();
-  overlay.classList.remove('visible', 'title-floating');
-}
-replayBtn.addEventListener('click', resetIntro);
+      function addMechFinger(basePos, baseRot, segs) {
+        let parent = root;
+        const fJoints = [];
+        segs.forEach((sp, idx) => {
+          const pivot = new THREE.Group();
+          if (idx === 0) {
+            pivot.position.set(basePos[0], basePos[1], basePos[2]);
+            pivot.rotation.set(baseRot[0], baseRot[1], baseRot[2]);
+          } else {
+            pivot.position.set(-segs[idx - 1].len * 0.95, 0, 0);
+            pivot.rotation.z = sp.curl;
+          }
+          parent.add(pivot);
 
-const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
-const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+          const servo = new THREE.Mesh(new THREE.CylinderGeometry(sp.r * 0.95, sp.r * 0.95, sp.r * 2.05, 18), carbonMat);
+          servo.rotation.x = Math.PI / 2;
+          pivot.add(servo);
 
-function animate(now) {
-  requestAnimationFrame(animate);
-  const t = (now - startTime) / 1000;
+          const shellGeo = new THREE.CylinderGeometry(sp.r * 0.92, sp.r * 0.80, sp.len * 0.88, 20);
+          shellGeo.rotateZ(Math.PI / 2);
+          const shell = new THREE.Mesh(shellGeo, titaniumMat);
+          shell.scale.set(1.0, 0.86, 1.02);
+          shell.position.set(-sp.len * 0.48, 0, 0);
+          pivot.add(shell);
 
-  let dist = 5.65;
-  let zBack = 0;
+          if (idx === segs.length - 1) {
+            const tip = new THREE.Mesh(new THREE.SphereGeometry(sp.r * 0.82, 18, 16), titaniumMat);
+            tip.scale.set(1.25, 0.84, 0.96);
+            tip.position.set(-sp.len * 0.92, 0, 0);
+            pivot.add(tip);
+          }
 
-  if (t < 1.95) {
-    const p = easeOutCubic(Math.min(1, t / 1.95));
-    dist = 6.2 - p * 4.02;
-  } else if (t < 2.95) {
-    const p = (t - 1.95) / 1.0;
-    dist = 2.18 - Math.sin(p * Math.PI) * 0.14;
-    const pulse = Math.sin(p * Math.PI);
-    sparkCore.material.opacity = pulse * 0.92;
-    sparkCore.scale.setScalar(0.8 + pulse * 1.4);
-    sparkLight.intensity = pulse * 5.2;
-    shockRing.material.opacity = Math.max(0, 0.85 - p * 0.85);
-    shockRing.scale.setScalar(1 + p * 8.5);
-  } else if (t < 4.25) {
-    const p = easeInOutCubic((t - 2.95) / 1.3);
-    dist = 2.18 + p * 3.47;
-    zBack = -p * 1.2;
-    sparkCore.material.opacity = 0;
-    shockRing.material.opacity = 0;
-    sparkLight.intensity = 0;
-    if (t > 3.25) overlay.classList.add('visible');
-  } else {
-    dist = 5.65 + Math.sin((t - 4.25) * 1.1) * 0.14;
-    zBack = -1.2;
-    sparkCore.material.opacity = 0;
-    shockRing.material.opacity = 0;
-    sparkLight.intensity = 0;
-    overlay.classList.add('visible', 'title-floating');
-  }
+          fJoints.push({ pivot, baseCurl: idx === 0 ? baseRot[2] : sp.curl });
+          parent = pivot;
+        });
+        joints.push(fJoints);
+      }
 
-  const idleY = Math.sin(t * 1.35) * 0.08;
-  leftHand.position.set(-dist, idleY, zBack);
-  rightHand.position.set(dist, -idleY * 0.85, zBack);
+      addMechFinger([-0.42, 0.16, 0.27], [0.02, 0.04, -0.07], [
+        { len: 0.78, r: 0.135, curl: 0 },
+        { len: 0.56, r: 0.115, curl: 0.08 },
+        { len: 0.44, r: 0.095, curl: 0.06 }
+      ]);
+      addMechFinger([-0.46, 0.12, 0.05], [0.01, 0.01, 0.16], [
+        { len: 0.83, r: 0.138, curl: 0 },
+        { len: 0.59, r: 0.118, curl: 0.24 },
+        { len: 0.45, r: 0.098, curl: 0.18 }
+      ]);
+      addMechFinger([-0.40, 0.05, -0.18], [-0.04, -0.03, 0.34], [
+        { len: 0.73, r: 0.128, curl: 0 },
+        { len: 0.53, r: 0.108, curl: 0.34 },
+        { len: 0.41, r: 0.090, curl: 0.22 }
+      ]);
+      addMechFinger([-0.30, -0.04, -0.39], [-0.08, -0.06, 0.47], [
+        { len: 0.59, r: 0.112, curl: 0 },
+        { len: 0.43, r: 0.094, curl: 0.40 },
+        { len: 0.35, r: 0.078, curl: 0.24 }
+      ]);
+      addMechFinger([0.04, -0.24, 0.48], [0.28, 0.26, 0.16], [
+        { len: 0.66, r: 0.155, curl: 0 },
+        { len: 0.54, r: 0.130, curl: 0.14 }
+      ]);
 
-  scene.rotation.y += (targetRotY - scene.rotation.y) * 0.08;
-  scene.rotation.x += (targetRotX - scene.rotation.x) * 0.08;
-  pCloud.rotation.y = t * 0.04;
+      return { root, joints };
+    }
 
-  renderer.render(scene, camera);
-}
+    (function initHero3D() {
+      const theatre = document.getElementById("heroTheatre");
+      const canvas = document.getElementById("hands3dCanvas");
+      const pLayer = document.getElementById("photoHandsLayer");
+      const pLeft = document.getElementById("photoLeft");
+      const pRight = document.getElementById("photoRight");
+      const btnTogglePhoto = document.getElementById("btnTogglePhoto");
+      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-requestAnimationFrame(animate);
-</script>
+      let photoMode = false;
+      let alreadyPlayed = false;
+      try {
+        alreadyPlayed = Boolean(window.parent.__mpcHeroIntroPlayed);
+      } catch (e) {}
+
+      // Si Streamlit hizo rerun por clic de widget, entra directo en estado revelado sin parpadear
+      let introStart = (alreadyPlayed || prefersReduced) ? (performance.now() - 5000) : performance.now();
+      if (alreadyPlayed || prefersReduced) {
+        theatre.classList.add("revealed", "title-floating");
+      }
+
+      // Prepara la fotografía opcional con recorte automático de fondo blanco si existe en el repo
+      if (PHOTO_DATA_URI && PHOTO_DATA_URI.startsWith("data:image")) {
+        const img = new Image();
+        img.onload = () => {
+          const splitX = Math.floor(img.width * 0.445);
+          function cutHalf(sx, sw) {
+            const c = document.createElement("canvas");
+            c.width = sw; c.height = img.height;
+            const ctx = c.getContext("2d");
+            ctx.drawImage(img, sx, 0, sw, img.height, 0, 0, sw, img.height);
+            const id = ctx.getImageData(0, 0, sw, img.height);
+            const d = id.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const r = d[i], g = d[i + 1], b = d[i + 2];
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              const sat = Math.max(r, g, b) - Math.min(r, g, b);
+              if (lum > 234 && sat < 22) d[i + 3] = 0;
+              else if (lum > 214 && sat < 28) d[i + 3] = Math.round(((234 - lum) / 20) * 255);
+            }
+            ctx.putImageData(id, 0, 0);
+            return c.toDataURL("image/png");
+          }
+          pLeft.src = cutHalf(0, splitX);
+          pRight.src = cutHalf(splitX, img.width - splitX);
+          btnTogglePhoto.style.display = "inline-block";
+        };
+        img.src = PHOTO_DATA_URI;
+      }
+
+      function replayIntro() {
+        introStart = performance.now();
+        if (!prefersReduced) {
+          theatre.classList.remove("revealed", "title-floating");
+        }
+      }
+
+      document.getElementById("btnReplay").addEventListener("click", replayIntro);
+      btnTogglePhoto.addEventListener("click", () => {
+        photoMode = !photoMode;
+        pLayer.classList.toggle("active", photoMode);
+        btnTogglePhoto.textContent = photoMode ? "Volver a 3D" : "🖼️ Alternar foto real";
+        replayIntro();
+      });
+
+      if (typeof THREE === "undefined") {
+        theatre.classList.add("revealed", "title-floating");
+        return;
+      }
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      } catch (err) {
+        theatre.classList.add("revealed", "title-floating");
+        return;
+      }
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(34, 16 / 10, 0.1, 100);
+      camera.position.set(0, 0.25, 11.2);
+
+      scene.add(new THREE.AmbientLight(0xdbeafe, 0.55));
+      const warmKey = new THREE.DirectionalLight(0xffe6d5, 1.35);
+      warmKey.position.set(-6, 4.5, 6);
+      scene.add(warmKey);
+
+      const coolKey = new THREE.DirectionalLight(0x93c5fd, 1.45);
+      coolKey.position.set(6.5, 4.5, 5.5);
+      scene.add(coolKey);
+
+      const rimLight = new THREE.DirectionalLight(0x3b82f6, 1.25);
+      rimLight.position.set(0, -3.5, -5.5);
+      scene.add(rimLight);
+
+      const sparkLight = new THREE.PointLight(0x60a5fa, 0, 9);
+      sparkLight.position.set(0, 0.18, 0.5);
+      scene.add(sparkLight);
+
+      const skinMat = new THREE.MeshPhysicalMaterial({
+        map: makeSkinAlbedoTexture(),
+        color: 0xf6d9cb,
+        roughness: 0.58,
+        metalness: 0.0,
+        clearcoat: 0.06,
+        clearcoatRoughness: 0.82,
+        bumpMap: makeSkinBump(),
+        bumpScale: 0.007,
+        emissive: 0x451c12,
+        emissiveIntensity: 0.28
+      });
+      const nailMat = new THREE.MeshPhysicalMaterial({
+        map: makeNailTexture(),
+        color: 0xffffff,
+        roughness: 0.18,
+        metalness: 0.0,
+        clearcoat: 0.88,
+        clearcoatRoughness: 0.14
+      });
+      const titaniumMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd8e2f0,
+        metalness: 0.82,
+        roughness: 0.26,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.2,
+        bumpMap: makeBrushedMetalBump(),
+        bumpScale: 0.012
+      });
+      const carbonMat = new THREE.MeshStandardMaterial({
+        color: 0x162033,
+        metalness: 0.45,
+        roughness: 0.55
+      });
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: 0x60a5fa,
+        emissive: 0x3b82f6,
+        emissiveIntensity: 1.8,
+        roughness: 0.2
+      });
+
+      const human = buildHumanHand3D(skinMat, nailMat);
+      const robot = buildRobotHand3D(titaniumMat, carbonMat, accentMat);
+      scene.add(human.root);
+      scene.add(robot.root);
+
+      const sparkCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.20, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0 })
+      );
+      sparkCore.position.set(0, 0.20, 0.25);
+      scene.add(sparkCore);
+
+      const waveRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, 0.24, 48),
+        new THREE.MeshBasicMaterial({ color: 0x60a5fa, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+      );
+      waveRing.position.set(0, 0.20, 0.25);
+      scene.add(waveRing);
+
+      const pCount = 80;
+      const pGeo = new THREE.BufferGeometry();
+      const pPos = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * 14;
+        pPos[i * 3 + 1] = (Math.random() - 0.5) * 7;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * 5 - 1.5;
+      }
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      const particles = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({ color: 0x60a5fa, size: 0.055, transparent: true, opacity: 0.45 })
+      );
+      scene.add(particles);
+
+      let dragging = false, lastX = 0, lastY = 0;
+      let targetYaw = 0, targetPitch = 0, curYaw = 0, curPitch = 0;
+
+      canvas.addEventListener("mousedown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener("mouseup", () => { dragging = false; });
+      window.addEventListener("mousemove", (e) => {
+        const rect = theatre.getBoundingClientRect();
+        if (dragging) {
+          targetYaw = Math.max(-0.45, Math.min(0.45, targetYaw + (e.clientX - lastX) * 0.0045));
+          targetPitch = Math.max(-0.28, Math.min(0.28, targetPitch + (e.clientY - lastY) * 0.0035));
+          lastX = e.clientX; lastY = e.clientY;
+        } else if (e.clientY >= rect.top && e.clientY <= rect.bottom) {
+          const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+          const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+          targetYaw = nx * 0.12;
+          targetPitch = ny * 0.08;
+        }
+      });
+
+      canvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) { dragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }
+      }, { passive: true });
+      window.addEventListener("touchend", () => { dragging = false; });
+      canvas.addEventListener("touchmove", (e) => {
+        if (!dragging || e.touches.length !== 1) return;
+        targetYaw = Math.max(-0.45, Math.min(0.45, targetYaw + (e.touches[0].clientX - lastX) * 0.005));
+        targetPitch = Math.max(-0.28, Math.min(0.28, targetPitch + (e.touches[0].clientY - lastY) * 0.004));
+        lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+      }, { passive: true });
+
+      function resize3D() {
+        const w = theatre.clientWidth || 960;
+        const h = theatre.clientHeight || 610;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      window.addEventListener("resize", resize3D);
+      resize3D();
+
+      const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+      const easeInOutCubic = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+      function animate(now) {
+        const elapsed = (now - introStart) / 1000;
+
+        let reach = 0, openOut = 0, spark = 0;
+        if (prefersReduced) {
+          openOut = 1;
+        } else if (elapsed < 2.1) {
+          reach = easeInOutCubic(elapsed / 2.1);
+        } else if (elapsed < 2.95) {
+          reach = 1;
+          const p = (elapsed - 2.1) / 0.85;
+          spark = Math.sin(p * Math.PI);
+          waveRing.scale.setScalar(1 + p * 6.8);
+          waveRing.material.opacity = (1 - p) * 0.72;
+        } else {
+          const p = Math.min(1, (elapsed - 2.95) / 1.45);
+          openOut = easeOutCubic(p);
+          reach = 1 - openOut;
+          waveRing.material.opacity = 0;
+          if (elapsed > 3.08 && !theatre.classList.contains("revealed")) {
+            theatre.classList.add("revealed");
+            try { window.parent.__mpcHeroIntroPlayed = true; } catch (e) {}
+          }
+          if (elapsed > 4.25 && !theatre.classList.contains("title-floating")) {
+            theatre.classList.add("title-floating");
+          }
+        }
+
+        const startDist = 5.55;
+        const touchDist = 2.16;
+        const restDist = 5.65;
+        const dist = (elapsed < 2.95 && !prefersReduced)
+          ? startDist - (startDist - touchDist) * reach
+          : touchDist + (restDist - touchDist) * openOut - reach * 0.42;
+
+        const bob = Math.sin(now * 0.0014) * 0.05;
+        const zDepth = -0.85 * openOut + 0.16 * reach;
+
+        human.root.visible = !photoMode;
+        robot.root.visible = !photoMode;
+
+        human.root.position.set(-dist, -0.04 + bob, zDepth);
+        robot.root.position.set(dist, -0.04 - bob, zDepth);
+
+        human.root.rotation.set(0.05, 0.24 - reach * 0.18 + openOut * 0.14, -0.05 + reach * 0.05);
+        robot.root.rotation.set(0.05, -0.24 + reach * 0.18 - openOut * 0.14, 0.05 - reach * 0.05);
+
+        human.joints.forEach((f, fi) => {
+          f.forEach((j, ji) => {
+            j.pivot.rotation.z = j.baseCurl + Math.sin(now * 0.0018 + fi * 0.6 + ji * 0.4) * 0.025 + reach * 0.05;
+          });
+        });
+        robot.joints.forEach((f, fi) => {
+          f.forEach((j, ji) => {
+            j.pivot.rotation.z = j.baseCurl - Math.sin(now * 0.0018 + fi * 0.6 + ji * 0.4) * 0.025 - reach * 0.05;
+          });
+        });
+
+        sparkCore.material.opacity = spark * 0.92;
+        sparkCore.scale.setScalar(0.8 + spark * 1.45);
+        sparkLight.intensity = spark * 3.8;
+        particles.rotation.y = now * 0.00008;
+
+        curYaw += (targetYaw - curYaw) * 0.06;
+        curPitch += (targetPitch - curPitch) * 0.06;
+        camera.position.x = Math.sin(curYaw) * 11.2;
+        camera.position.z = Math.cos(curYaw) * 11.2;
+        camera.position.y = 0.25 - curPitch * 3.2;
+        camera.lookAt(0, 0.05, 0);
+
+        if (photoMode && pLeft && pRight) {
+          const pxOff = elapsed < 2.95 ? (-110 + reach * 225) : (115 - openOut * 285);
+          pLeft.style.transform = `translate3d(${pxOff.toFixed(1)}px, -50%, 0)`;
+          pRight.style.transform = `translate3d(${(-pxOff).toFixed(1)}px, -50%, 0)`;
+        }
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
 </body>
 </html>
 """
-    components.html(hero_html, height=556, scrolling=False)
+    components.html(hero_html.replace("__PHOTO_DATA_URI__", foto_uri), height=624, scrolling=False)
     return encontrada.name if encontrada else None
 
 
 def render_linea_inicio() -> None:
-    """Línea luminosa #3B82F6 y marquesina continua justo después de la portada 3D."""
-    html = """
-    <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { background: transparent; overflow: hidden; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
-      .wrap { padding: 8px 0 4px; }
-      .beam {
-        height: 2px;
-        width: 100%;
-        background: linear-gradient(90deg, transparent 0%, rgba(59,130,246,0.25) 15%, #60A5FA 50%, rgba(59,130,246,0.25) 85%, transparent 100%);
-        box-shadow: 0 0 18px rgba(59, 130, 246, 0.55);
-        margin-bottom: 14px;
-      }
-      .marquee {
-        display: flex;
-        width: max-content;
-        gap: 38px;
-        animation: scrollLine 26s linear infinite;
-      }
-      .marquee:hover { animation-play-state: paused; }
-      .item {
-        color: #94A3B8;
-        font-size: 0.92rem;
-        letter-spacing: 0.09em;
-        text-transform: uppercase;
-        white-space: nowrap;
-        display: inline-flex;
-        align-items: center;
-        gap: 14px;
-      }
-      .dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: #3B82F6;
-        box-shadow: 0 0 10px #60A5FA;
-      }
-      @keyframes scrollLine {
-        from { transform: translateX(0); }
-        to { transform: translateX(-50%); }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .marquee { animation: none; }
-      }
-    </style>
-    <div class="wrap">
-      <div class="beam"></div>
-      <div class="marquee">
-        <span class="item"><span class="dot"></span>Validación RUC SUNAT</span>
-        <span class="item"><span class="dot"></span>Escáner Anti-Phishing</span>
-        <span class="item"><span class="dot"></span>Normativa MTPE Oficial</span>
-        <span class="item"><span class="dot"></span>Privacidad Ley N.° 29733</span>
-        <span class="item"><span class="dot"></span>Auditoría OWASP LLM</span>
-        <span class="item"><span class="dot"></span>Empleo Formal Llamkasun</span>
-        <span class="item"><span class="dot"></span>Validación RUC SUNAT</span>
-        <span class="item"><span class="dot"></span>Escáner Anti-Phishing</span>
-        <span class="item"><span class="dot"></span>Normativa MTPE Oficial</span>
-        <span class="item"><span class="dot"></span>Privacidad Ley N.° 29733</span>
-        <span class="item"><span class="dot"></span>Auditoría OWASP LLM</span>
-        <span class="item"><span class="dot"></span>Empleo Formal Llamkasun</span>
-      </div>
-    </div>
-    """
-    components.html(html, height=58, scrolling=False)
-
-
-def render_tunel_video() -> None:
-    """Sección editorial breve de transición con profundidad sutil."""
+    """Línea luminosa + marquesina editorial grande (1.48rem) idéntica al prototipo HTML."""
     st.markdown(
         """
-        <div class="mpc-stat-row" style="margin: 0.8rem 0 1.4rem; text-align:center;">
-            <div style="color:#60A5FA;font-family:'Plus Jakarta Sans',sans-serif;font-size:0.85rem;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:6px;">
-                Verificación en lenguaje claro
-            </div>
-            <div style="font-family:'Bricolage Grotesque','Sora',sans-serif;font-size:1.65rem;font-weight:700;color:#F8FAFC;line-height:1.25;">
-                Revisa cualquier oferta, contrato o enlace antes de enviar tus datos personales.
-            </div>
-        </div>
+        <section class="top-line-section" aria-label="Cinta de protección laboral">
+          <div class="luminous-hairline"></div>
+          <div class="marquee-track">
+            <span>Escudo contra estafas laborales</span> · <strong>Mi Primera Chamba</strong> ·
+            <span>Normativa oficial MTPE</span> · <strong>Privacidad Ley N.° 29733</strong> ·
+            <span>Verificación RUC SUNAT</span> · <strong>Empleo formal seguro</strong> ·
+            <span>Escudo contra estafas laborales</span> · <strong>Mi Primera Chamba</strong> ·
+            <span>Normativa oficial MTPE</span> · <strong>Privacidad Ley N.° 29733</strong> ·
+            <span>Verificación RUC SUNAT</span> · <strong>Empleo formal seguro</strong> ·
+          </div>
+          <div class="luminous-hairline subtle"></div>
+        </section>
         """,
         unsafe_allow_html=True,
     )
 
 
+def render_tunel_video() -> None:
+    """Túnel 3D cinético en Canvas con palabras cambiantes (PROTECCIÓN / VERIFICACIÓN / EMPLEO FORMAL)."""
+    html = r"""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Sora:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: transparent; overflow: hidden; font-family: 'Atkinson Hyperlegible', sans-serif; }
+    .tunnel-banner {
+      position: relative;
+      height: 220px;
+      border-radius: 24px;
+      overflow: hidden;
+      background: rgba(8, 12, 20, 0.72);
+      border: 1px solid rgba(59, 130, 246, 0.26);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+    }
+    #tunnelCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .tunnel-word {
+      position: relative;
+      z-index: 2;
+      font-family: 'Sora', sans-serif;
+      font-size: clamp(1.65rem, 3.8vw, 2.55rem);
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #F8FAFC;
+      text-shadow: 0 0 28px rgba(59, 130, 246, 0.85);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .tunnel-sub {
+      position: relative;
+      z-index: 2;
+      margin-top: 8px;
+      font-size: 0.98rem;
+      color: #CBD5E1;
+      max-width: 580px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <section class="tunnel-banner">
+    <canvas id="tunnelCanvas"></canvas>
+    <div class="tunnel-word" id="tunnelWord">PROTECCIÓN</div>
+    <div class="tunnel-sub">Analizamos enlaces sospechosos, RUC, sueldos debajo de ley y señales de engaño en segundos.</div>
+  </section>
+  <script>
+    (function () {
+      const c = document.getElementById("tunnelCanvas");
+      const ctx = c.getContext("2d");
+      const wordEl = document.getElementById("tunnelWord");
+      const words = ["PROTECCIÓN", "VERIFICACIÓN", "EMPLEO FORMAL"];
+      let wordIdx = 0;
+
+      setInterval(() => {
+        wordIdx = (wordIdx + 1) % words.length;
+        wordEl.style.opacity = "0";
+        setTimeout(() => {
+          wordEl.textContent = words[wordIdx];
+          wordEl.style.opacity = "1";
+        }, 260);
+      }, 2800);
+
+      const stars = Array.from({ length: 75 }, () => ({
+        x: (Math.random() - 0.5) * 2,
+        y: (Math.random() - 0.5) * 2,
+        z: Math.random()
+      }));
+
+      function draw() {
+        const w = c.clientWidth || 900, h = c.clientHeight || 220;
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+        ctx.fillStyle = "rgba(6, 9, 16, 0.36)";
+        ctx.fillRect(0, 0, w, h);
+
+        const cx = w / 2, cy = h / 2;
+        stars.forEach((s) => {
+          s.z -= 0.008;
+          if (s.z <= 0.02) { s.x = (Math.random() - 0.5) * 2; s.y = (Math.random() - 0.5) * 2; s.z = 1; }
+          const px = cx + (s.x / s.z) * 180;
+          const py = cy + (s.y / s.z) * 120;
+          const r = Math.max(0.8, (1 - s.z) * 3.4);
+          ctx.fillStyle = `rgba(96, 165, 250, ${(1 - s.z) * 0.85})`;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        requestAnimationFrame(draw);
+      }
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>
+"""
+    components.html(html, height=232, scrolling=False)
+
+
 def render_metricas_deslizantes(total_chunks: int, total_auditorias: int) -> None:
-    """Bloque de 3 métricas grandes legibles para jóvenes y adultos mayores."""
+    """Métricas grandes con cápsulas deslizantes (stat-row + stat-track + stat-knob)."""
     st.markdown(
         f"""
-        <div class="kpi-strip">
-            <div class="kpi-item">
-                <div>
-                    <div class="kpi-label">Privacidad PII (Ley 29733)</div>
-                    <div class="kpi-value">100% Activa</div>
-                </div>
-                <span class="kpi-badge dot-green">Anonimizado local</span>
+        <section class="stats-list" id="secMetricas">
+          <div class="stat-row">
+            <div>
+              <div class="stat-num">100%</div>
+              <div class="stat-label">Ocultamiento local de DNI, celular y correo antes de analizar (Ley N.° 29733)</div>
             </div>
-            <div class="kpi-item">
-                <div>
-                    <div class="kpi-label">Base oficial MTPE</div>
-                    <div class="kpi-value">{total_chunks} fragmentos</div>
-                </div>
-                <span class="kpi-badge dot-green">Fuentes verificadas</span>
+            <div class="stat-track">
+              <div class="stat-knob"></div>
+              <span class="stat-track-txt">Privacidad activa</span>
             </div>
-            <div class="kpi-item">
-                <div>
-                    <div class="kpi-label">Auditorías OWASP</div>
-                    <div class="kpi-value">{total_auditorias} registros</div>
-                </div>
-                <span class="kpi-badge dot-coral">Sandbox solo lectura</span>
+          </div>
+
+          <div class="stat-row">
+            <div>
+              <div class="stat-num">{total_chunks}+</div>
+              <div class="stat-label">Fragmentos verificados del MTPE, SUNAT y Llamkasun Perú</div>
             </div>
-        </div>
+            <div class="stat-track reverse">
+              <span class="stat-track-txt">Base oficial</span>
+              <div class="stat-knob"></div>
+            </div>
+          </div>
+
+          <div class="stat-row">
+            <div>
+              <div class="stat-num">{total_auditorias} reg. · 3 pasos</div>
+              <div class="stat-label">Auditoría OWASP en vivo y lectura simple para jóvenes y adultos mayores</div>
+            </div>
+            <div class="stat-track">
+              <div class="stat-knob"></div>
+              <span class="stat-track-txt">Diseño accesible</span>
+            </div>
+          </div>
+        </section>
         """,
         unsafe_allow_html=True,
     )
 
 
 def render_tarjetas_abanico() -> None:
-    """Tarjetas interactivas de los 3 pilares de protección."""
+    """Sección 'Protección real, hoy.' con las 3 tarjetas inclinadas en abanico 3D."""
     st.markdown(
         """
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-bottom:1.8rem;">
-            <div class="mpc-fan-card">
-                <div style="color:#60A5FA;font-family:'Sora',sans-serif;font-size:0.8rem;font-weight:700;letter-spacing:0.14em;margin-bottom:6px;">01 · ESCUDO</div>
-                <div style="font-family:'Sora',sans-serif;font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-bottom:6px;">Detecta engaños</div>
-                <div style="color:#94A3B8;font-size:0.96rem;line-height:1.55;">
-                    Revisa enlaces sospechosos, RUC fantasma, cobros previos ilegales y sueldos debajo de ley.
-                </div>
-            </div>
-            <div class="mpc-fan-card">
-                <div style="color:#60A5FA;font-family:'Sora',sans-serif;font-size:0.8rem;font-weight:700;letter-spacing:0.14em;margin-bottom:6px;">02 · RUTA FORMAL</div>
-                <div style="font-family:'Sora',sans-serif;font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-bottom:6px;">Plan a tu horario</div>
-                <div style="color:#94A3B8;font-size:0.96rem;line-height:1.55;">
-                    Organiza tus horas libres, identifica brechas técnicas y consulta empleos Llamkasun Perú.
-                </div>
-            </div>
-            <div class="mpc-fan-card">
-                <div style="color:#60A5FA;font-family:'Sora',sans-serif;font-size:0.8rem;font-weight:700;letter-spacing:0.14em;margin-bottom:6px;">03 · PRIVACIDAD</div>
-                <div style="font-family:'Sora',sans-serif;font-size:1.18rem;font-weight:700;color:#F8FAFC;margin-bottom:6px;">Datos protegidos</div>
-                <div style="color:#94A3B8;font-size:0.96rem;line-height:1.55;">
-                    Oculta DNI, celular y correo localmente antes de consultar la IA, con registro auditable.
-                </div>
-            </div>
-        </div>
+        <section class="fan-section" id="secAbanico">
+          <h2 class="fan-title">Protección real, <span>hoy.</span></h2>
+          <p class="fan-sub">Cada consulta combina verificación técnica con lenguaje claro y directo.</p>
+          <div class="fan-grid">
+            <article class="fan-card">
+              <div class="fan-tag">PASO 01</div>
+              <h4>Detecta cobros falsos</h4>
+              <p>Identifica al instante estafas de paga-para-trabajar, enlaces phishing y empresas fantasma.</p>
+            </article>
+            <article class="fan-card">
+              <div class="fan-tag">PASO 02</div>
+              <h4>Valida tus derechos</h4>
+              <p>Contrasta sueldo mínimo (S/ 1,130), periodo de prueba remunerado y riesgos de obra MTPE.</p>
+            </article>
+            <article class="fan-card">
+              <div class="fan-tag">PASO 03</div>
+              <h4>Traza tu ruta formal</h4>
+              <p>Crea un plan corto según tus horas libres y muestra empleos temporales formales disponibles.</p>
+            </article>
+          </div>
+        </section>
         """,
         unsafe_allow_html=True,
     )
