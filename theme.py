@@ -1,11 +1,9 @@
 """
-theme.py · Diseño fiel al prototipo 1024x1960 para Mi Primera Chamba en Streamlit Cloud.
+theme.py · Diseño a pantalla completa (100vw x 100vh) para Mi Primera Chamba en Streamlit Cloud.
 Incluye:
-- Fondo 3D de puntos bokeh con morphing por scroll + barra de progreso de lectura.
-- Escena Hero 3D WebGL (Three.js r128 PBR): mano humana anatómica + mano robótica titanio/carbono,
-  destello energético, retirada amplia, barra de navegación y título flotante en Bricolage Grotesque.
-- Línea luminosa + marquesina editorial, túnel cinético en Canvas, métricas con cápsulas deslizantes
-  y tarjetas en abanico 3D.
+- Fondo 3D de puntos bokeh con morphing por scroll + barra fina de progreso superior.
+- Portada 3D WebGL (Three.js r128 PBR) a pantalla completa sin marco ni bordes.
+- Marquesina editorial y túnel cinético de borde a borde, métricas deslizantes y abanico 3D.
 """
 import base64
 from pathlib import Path
@@ -36,7 +34,7 @@ def cargar_css(ruta_css: str = "styles.css") -> None:
 def render_fondo_particulas() -> None:
     """
     Inyecta el fondo 3D de puntos luminosos bokeh (morphing por scroll) y la barra fina
-    de progreso superior detrás de #root, evitando colapsos de altura en share.streamlit.io.
+    de progreso superior detrás de #root, manteniendo 100% de altura en share.streamlit.io.
     """
     html = r"""
     <script>
@@ -45,7 +43,6 @@ def render_fondo_particulas() -> None:
             const win = window.parent;
             const doc = win.document;
 
-            // Limpia instancias previas para evitar fugas de memoria en reruns de Streamlit
             if (win.__mpcBgRaf) {
                 win.cancelAnimationFrame(win.__mpcBgRaf);
                 win.__mpcBgRaf = null;
@@ -60,7 +57,6 @@ def render_fondo_particulas() -> None:
             const viejoCanvas = doc.getElementById("mpc-bg-particles");
             if (viejoCanvas) viejoCanvas.remove();
 
-            // Garantiza altura completa en html, body y #root (evita colapso a 0px en Streamlit Cloud)
             doc.documentElement.style.height = "100%";
             doc.body.style.height = "100%";
             doc.body.style.minHeight = "100vh";
@@ -92,7 +88,6 @@ def render_fondo_particulas() -> None:
                 });
             }
 
-            // Barra fina de progreso de lectura en la parte superior
             let progressBar = doc.getElementById("mpc-scroll-progress");
             if (!progressBar) {
                 progressBar = doc.createElement("div");
@@ -116,7 +111,6 @@ def render_fondo_particulas() -> None:
             const prefersReduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
             const COLORS = ["#3B82F6", "#3B82F6", "#60A5FA", "#60A5FA", "#93C5FD", "#2563EB", "#F8FAFC"];
 
-            // Sprites pre-renderizados tipo bokeh (60 FPS estables)
             const sprites = COLORS.map((hex) => {
                 const sc = doc.createElement("canvas");
                 sc.width = 32;
@@ -137,28 +131,25 @@ def render_fondo_particulas() -> None:
             const COUNT = 760;
             const particles = [];
             for (let i = 0; i < COUNT; i++) {
-                // Formación A: esfera orbital
                 const u = Math.random();
                 const v = Math.random();
                 const theta = u * Math.PI * 2;
                 const phi = Math.acos(2 * v - 1);
                 const radA = 260 + Math.random() * 440;
-                const ax = radA * Math.sin(phi) * Math.cos(theta) * 1.35;
+                const ax = radA * Math.sin(phi) * Math.cos(theta) * 1.45;
                 const ay = radA * Math.cos(phi) * 0.92;
                 const az = radA * Math.sin(phi) * Math.sin(theta);
 
-                // Formación B: matriz estructural 3D
                 const layer = i % 10;
                 const col = Math.floor(i / 10) % 10;
                 const depth = Math.floor(i / 100);
-                const bx = (col - 4.5) * 68 + (Math.random() - 0.5) * 8;
-                const by = (layer - 4.5) * 54 + (Math.random() - 0.5) * 8;
+                const bx = (col - 4.5) * 76 + (Math.random() - 0.5) * 8;
+                const by = (layer - 4.5) * 56 + (Math.random() - 0.5) * 8;
                 const bz = (depth - 3.5) * 76 + (Math.random() - 0.5) * 10;
 
-                // Formación C: enjambre galáctico ondulante
                 const angC = (i / COUNT) * Math.PI * 14;
-                const rC = 110 + (i / COUNT) * 560;
-                const cx = Math.cos(angC) * rC * 1.25;
+                const rC = 120 + (i / COUNT) * 620;
+                const cx = Math.cos(angC) * rC * 1.3;
                 const cy = Math.sin(angC * 0.5) * 260 + (Math.random() - 0.5) * 180;
                 const cz = Math.sin(angC) * rC;
 
@@ -183,7 +174,7 @@ def render_fondo_particulas() -> None:
             let w = 0, h = 0;
             function resize() {
                 const dpr = Math.min(win.devicePixelRatio || 1, 2);
-                w = win.innerWidth || 1024;
+                w = win.innerWidth || 1280;
                 h = win.innerHeight || 900;
                 canvas.width = Math.floor(w * dpr);
                 canvas.height = Math.floor(h * dpr);
@@ -226,7 +217,7 @@ def render_fondo_particulas() -> None:
                 const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
                 const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
 
-                const fov = 760;
+                const fov = 780;
                 const cx0 = w * 0.5;
                 const cy0 = h * 0.48;
 
@@ -303,10 +294,9 @@ def _imagen_a_data_uri(ruta_str: str) -> str:
 
 def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
     """
-    Portada 3D WebGL idéntica al prototipo 1024x1960:
-    - Mano humana anatómica (palma esculpida, tendones, membranas interdigitales y uñas PBR)
-    - Mano robótica articulada (titanio cepillado, carbono, servos y anillo LED #3B82F6)
-    - Botones conectados al scroll real de Streamlit + modo foto opcional si existe la imagen.
+    Portada 3D WebGL a pantalla completa (100% ancho x 100vh alto) sin cuadros ni bordes:
+    - Mano humana anatómica + mano robótica titanio/carbono en Three.js r128 PBR.
+    - Se funde directamente sobre el fondo de partículas sin caja visible.
     """
     encontrada = _buscar_imagen_hero(nombre_imagen)
     foto_uri = _imagen_a_data_uri(str(encontrada)) if encontrada else ""
@@ -340,20 +330,22 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       -webkit-font-smoothing: antialiased;
     }
 
+    /* Sin borde, sin border-radius y a pantalla completa */
     .hero-theatre {
       position: relative;
       width: 100%;
-      height: 610px;
-      border-radius: 26px;
+      height: 100%;
+      min-height: 100vh;
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
       background:
-        radial-gradient(ellipse 68% 60% at 50% 48%, rgba(59, 130, 246, 0.14) 0%, rgba(16, 22, 34, 0.56) 52%, rgba(8, 12, 20, 0.72) 100%);
-      border: 1px solid var(--border-soft);
-      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.52);
+        radial-gradient(ellipse 64% 58% at 50% 48%, rgba(59, 130, 246, 0.13) 0%, rgba(16, 22, 34, 0.16) 55%, transparent 100%);
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 20px 28px 26px;
+      padding: 54px clamp(24px, 4.5vw, 72px) 36px;
       user-select: none;
     }
 
@@ -413,11 +405,11 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       gap: 10px;
       font-family: 'Sora', sans-serif;
       font-weight: 700;
-      font-size: 0.96rem;
+      font-size: 0.98rem;
       color: #F8FAFC;
       padding: 8px 16px;
       border-radius: 999px;
-      background: rgba(16, 22, 34, 0.78);
+      background: rgba(16, 22, 34, 0.72);
       border: 1px solid rgba(148, 163, 184, 0.22);
       backdrop-filter: blur(10px);
     }
@@ -434,7 +426,7 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       gap: 6px;
       padding: 5px;
       border-radius: 999px;
-      background: rgba(16, 22, 34, 0.78);
+      background: rgba(16, 22, 34, 0.72);
       border: 1px solid rgba(148, 163, 184, 0.20);
       backdrop-filter: blur(10px);
     }
@@ -443,9 +435,9 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       border: none;
       color: var(--text-muted);
       font-family: 'Sora', sans-serif;
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       font-weight: 600;
-      padding: 7px 14px;
+      padding: 7px 16px;
       border-radius: 999px;
       cursor: pointer;
       transition: all 0.2s ease;
@@ -481,11 +473,11 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       position: absolute;
       left: 50%;
       top: 50%;
-      width: min(680px, 92%);
-      height: 195px;
+      width: min(760px, 90%);
+      height: 210px;
       transform: translate(-50%, -50%) scale(0.8);
       background: radial-gradient(ellipse at center, rgba(59, 130, 246, 0.30) 0%, rgba(96, 165, 250, 0.11) 42%, transparent 72%);
-      filter: blur(24px);
+      filter: blur(26px);
       z-index: -1;
       opacity: 0;
       transition: opacity 1.3s ease 0.15s, transform 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
@@ -496,7 +488,7 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
     }
     .hero-headline-layer h1 {
       font-family: 'Bricolage Grotesque', 'Sora', sans-serif;
-      font-size: clamp(3.15rem, 7.0vw, 5.35rem);
+      font-size: clamp(3.3rem, 6.8vw, 6.0rem);
       font-weight: 800;
       letter-spacing: -0.045em;
       line-height: 0.98;
@@ -507,7 +499,7 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       align-items: baseline;
       gap: 0.18em;
       font-optical-sizing: auto;
-      filter: drop-shadow(0 18px 40px rgba(4, 8, 18, 0.96)) drop-shadow(0 0 30px rgba(59, 130, 246, 0.34));
+      filter: drop-shadow(0 18px 40px rgba(4, 8, 18, 0.96)) drop-shadow(0 0 32px rgba(59, 130, 246, 0.34));
       will-change: transform, filter;
     }
     .hero-title-main {
@@ -585,9 +577,9 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
     }
 
     .title-beam {
-      width: min(330px, 70%);
+      width: min(380px, 68%);
       height: 2px;
-      margin: 18px auto 0;
+      margin: 20px auto 0;
       border-radius: 999px;
       background: linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.45) 22%, #93C5FD 50%, rgba(96, 165, 250, 0.45) 78%, transparent 100%);
       box-shadow: 0 0 18px rgba(59, 130, 246, 0.78);
@@ -603,9 +595,9 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       display: block;
       margin-top: 16px;
       font-family: 'Plus Jakarta Sans', 'Atkinson Hyperlegible', sans-serif;
-      font-size: clamp(0.98rem, 1.55vw, 1.15rem);
+      font-size: clamp(1rem, 1.55vw, 1.24rem);
       font-weight: 400;
-      letter-spacing: 0.10em;
+      letter-spacing: 0.11em;
       color: #CBD5E1;
       text-shadow: 0 2px 16px rgba(4, 8, 18, 0.96);
     }
@@ -617,7 +609,7 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
       opacity: 0;
       transform: translateY(16px);
@@ -632,9 +624,9 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       color: #FFFFFF;
       border: 1px solid rgba(147, 197, 253, 0.55);
       border-radius: 999px;
-      padding: 11px 24px;
+      padding: 12px 28px;
       font-family: 'Sora', sans-serif;
-      font-size: 0.92rem;
+      font-size: 0.95rem;
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 12px 30px rgba(59, 130, 246, 0.42);
@@ -645,23 +637,23 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       box-shadow: 0 16px 38px rgba(59, 130, 246, 0.58);
     }
     .hero-hint-chip {
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       color: var(--text-soft);
       background: rgba(16, 22, 34, 0.72);
       border: 1px solid var(--border-soft);
       border-radius: 999px;
-      padding: 8px 15px;
+      padding: 9px 16px;
       backdrop-filter: blur(8px);
     }
     .hero-mini-btn {
       font-family: 'Sora', sans-serif;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 600;
       color: #DBEAFE;
       background: rgba(59, 130, 246, 0.14);
       border: 1px solid rgba(96, 165, 250, 0.35);
       border-radius: 999px;
-      padding: 8px 14px;
+      padding: 9px 16px;
       cursor: pointer;
       backdrop-filter: blur(8px);
       transition: background 0.2s ease, color 0.2s ease;
@@ -672,7 +664,7 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
     }
 
     @media (max-width: 780px) {
-      .hero-theatre { height: 520px; padding: 14px 16px 18px; }
+      .hero-theatre { padding: 52px 16px 24px; }
       .hero-hint-chip { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -715,6 +707,30 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
 
   <script>
     const PHOTO_DATA_URI = "__PHOTO_DATA_URI__";
+
+    // Ajusta el iframe del Hero exactamente al 100% del alto y ancho de la pantalla real
+    function syncFullScreenFrame() {
+      try {
+        const win = window.parent;
+        const fe = window.frameElement;
+        if (fe) {
+          const vh = Math.max(600, win.innerHeight || 820);
+          fe.style.width = "100%";
+          fe.style.height = vh + "px";
+          fe.style.display = "block";
+          fe.style.border = "none";
+          fe.style.margin = "0";
+        }
+      } catch (e) {}
+    }
+    syncFullScreenFrame();
+    try {
+      if (window.parent.__mpcHeroFrameResize) {
+        window.parent.removeEventListener("resize", window.parent.__mpcHeroFrameResize);
+      }
+      window.parent.__mpcHeroFrameResize = syncFullScreenFrame;
+      window.parent.addEventListener("resize", syncFullScreenFrame);
+    } catch (e) {}
 
     function scrollParentTo(anchorId) {
       try {
@@ -1116,13 +1132,11 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
         alreadyPlayed = Boolean(window.parent.__mpcHeroIntroPlayed);
       } catch (e) {}
 
-      // Si Streamlit hizo rerun por clic de widget, entra directo en estado revelado sin parpadear
       let introStart = (alreadyPlayed || prefersReduced) ? (performance.now() - 5000) : performance.now();
       if (alreadyPlayed || prefersReduced) {
         theatre.classList.add("revealed", "title-floating");
       }
 
-      // Prepara la fotografía opcional con recorte automático de fondo blanco si existe en el repo
       if (PHOTO_DATA_URI && PHOTO_DATA_URI.startsWith("data:image")) {
         const img = new Image();
         img.onload = () => {
@@ -1184,8 +1198,8 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       renderer.toneMappingExposure = 1.15;
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(34, 16 / 10, 0.1, 100);
-      camera.position.set(0, 0.25, 11.2);
+      const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 100);
+      camera.position.set(0, 0.22, 10.8);
 
       scene.add(new THREE.AmbientLight(0xdbeafe, 0.55));
       const warmKey = new THREE.DirectionalLight(0xffe6d5, 1.35);
@@ -1264,18 +1278,18 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       waveRing.position.set(0, 0.20, 0.25);
       scene.add(waveRing);
 
-      const pCount = 80;
+      const pCount = 95;
       const pGeo = new THREE.BufferGeometry();
       const pPos = new Float32Array(pCount * 3);
       for (let i = 0; i < pCount; i++) {
-        pPos[i * 3] = (Math.random() - 0.5) * 14;
-        pPos[i * 3 + 1] = (Math.random() - 0.5) * 7;
+        pPos[i * 3] = (Math.random() - 0.5) * 18;
+        pPos[i * 3 + 1] = (Math.random() - 0.5) * 8;
         pPos[i * 3 + 2] = (Math.random() - 0.5) * 5 - 1.5;
       }
       pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
       const particles = new THREE.Points(
         pGeo,
-        new THREE.PointsMaterial({ color: 0x60a5fa, size: 0.055, transparent: true, opacity: 0.45 })
+        new THREE.PointsMaterial({ color: 0x60a5fa, size: 0.055, transparent: true, opacity: 0.42 })
       );
       scene.add(particles);
 
@@ -1310,8 +1324,8 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
       }, { passive: true });
 
       function resize3D() {
-        const w = theatre.clientWidth || 960;
-        const h = theatre.clientHeight || 610;
+        const w = theatre.clientWidth || window.innerWidth || 1280;
+        const h = theatre.clientHeight || window.innerHeight || 720;
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
@@ -1350,9 +1364,10 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
           }
         }
 
-        const startDist = 5.55;
+        // Adapta la apertura lateral al ancho real de la pantalla
+        const restDist = Math.max(4.8, Math.min(6.4, 3.25 * camera.aspect));
+        const startDist = restDist + 0.9;
         const touchDist = 2.16;
-        const restDist = 5.65;
         const dist = (elapsed < 2.95 && !prefersReduced)
           ? startDist - (startDist - touchDist) * reach
           : touchDist + (restDist - touchDist) * openOut - reach * 0.42;
@@ -1387,9 +1402,9 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
 
         curYaw += (targetYaw - curYaw) * 0.06;
         curPitch += (targetPitch - curPitch) * 0.06;
-        camera.position.x = Math.sin(curYaw) * 11.2;
-        camera.position.z = Math.cos(curYaw) * 11.2;
-        camera.position.y = 0.25 - curPitch * 3.2;
+        camera.position.x = Math.sin(curYaw) * 10.8;
+        camera.position.z = Math.cos(curYaw) * 10.8;
+        camera.position.y = 0.22 - curPitch * 3.2;
         camera.lookAt(0, 0.05, 0);
 
         if (photoMode && pLeft && pRight) {
@@ -1408,12 +1423,12 @@ def render_hero_3d(nombre_imagen: str = "image_be8525.png") -> str | None:
 </body>
 </html>
 """
-    components.html(hero_html.replace("__PHOTO_DATA_URI__", foto_uri), height=624, scrolling=False)
+    components.html(hero_html.replace("__PHOTO_DATA_URI__", foto_uri), height=820, scrolling=False)
     return encontrada.name if encontrada else None
 
 
 def render_linea_inicio() -> None:
-    """Línea luminosa + marquesina editorial grande (1.48rem) idéntica al prototipo HTML."""
+    """Línea luminosa + marquesina editorial a pantalla completa (de borde a borde)."""
     st.markdown(
         """
         <section class="top-line-section" aria-label="Cinta de protección laboral">
@@ -1434,7 +1449,7 @@ def render_linea_inicio() -> None:
 
 
 def render_tunel_video() -> None:
-    """Túnel 3D cinético en Canvas con palabras cambiantes (PROTECCIÓN / VERIFICACIÓN / EMPLEO FORMAL)."""
+    """Túnel 3D cinético en Canvas a ancho completo sin bordes laterales."""
     html = r"""<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1442,20 +1457,22 @@ def render_tunel_video() -> None:
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Sora:wght@700;800&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { background: transparent; overflow: hidden; font-family: 'Atkinson Hyperlegible', sans-serif; }
+    html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: 'Atkinson Hyperlegible', sans-serif; }
     .tunnel-banner {
       position: relative;
-      height: 220px;
-      border-radius: 24px;
+      width: 100%;
+      height: 240px;
+      border-radius: 0;
       overflow: hidden;
-      background: rgba(8, 12, 20, 0.72);
-      border: 1px solid rgba(59, 130, 246, 0.26);
+      background: rgba(8, 12, 20, 0.56);
+      border-top: 1px solid rgba(59, 130, 246, 0.22);
+      border-bottom: 1px solid rgba(59, 130, 246, 0.22);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 20px;
+      padding: 24px clamp(20px, 5vw, 64px);
     }
     #tunnelCanvas {
       position: absolute;
@@ -1467,7 +1484,7 @@ def render_tunel_video() -> None:
       position: relative;
       z-index: 2;
       font-family: 'Sora', sans-serif;
-      font-size: clamp(1.65rem, 3.8vw, 2.55rem);
+      font-size: clamp(1.85rem, 4.0vw, 2.9rem);
       font-weight: 800;
       letter-spacing: 0.22em;
       text-transform: uppercase;
@@ -1478,10 +1495,10 @@ def render_tunel_video() -> None:
     .tunnel-sub {
       position: relative;
       z-index: 2;
-      margin-top: 8px;
-      font-size: 0.98rem;
+      margin-top: 10px;
+      font-size: 1.02rem;
       color: #CBD5E1;
-      max-width: 580px;
+      max-width: 680px;
       line-height: 1.5;
     }
   </style>
@@ -1494,6 +1511,11 @@ def render_tunel_video() -> None:
   </section>
   <script>
     (function () {
+      try {
+        const fe = window.frameElement;
+        if (fe) { fe.style.width = "100%"; fe.style.display = "block"; fe.style.border = "none"; }
+      } catch (e) {}
+
       const c = document.getElementById("tunnelCanvas");
       const ctx = c.getContext("2d");
       const wordEl = document.getElementById("tunnelWord");
@@ -1509,14 +1531,15 @@ def render_tunel_video() -> None:
         }, 260);
       }, 2800);
 
-      const stars = Array.from({ length: 75 }, () => ({
-        x: (Math.random() - 0.5) * 2,
+      const stars = Array.from({ length: 95 }, () => ({
+        x: (Math.random() - 0.5) * 2.4,
         y: (Math.random() - 0.5) * 2,
         z: Math.random()
       }));
 
       function draw() {
-        const w = c.clientWidth || 900, h = c.clientHeight || 220;
+        const w = c.clientWidth || window.innerWidth || 1280;
+        const h = c.clientHeight || 240;
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
         ctx.fillStyle = "rgba(6, 9, 16, 0.36)";
         ctx.fillRect(0, 0, w, h);
@@ -1524,10 +1547,10 @@ def render_tunel_video() -> None:
         const cx = w / 2, cy = h / 2;
         stars.forEach((s) => {
           s.z -= 0.008;
-          if (s.z <= 0.02) { s.x = (Math.random() - 0.5) * 2; s.y = (Math.random() - 0.5) * 2; s.z = 1; }
-          const px = cx + (s.x / s.z) * 180;
-          const py = cy + (s.y / s.z) * 120;
-          const r = Math.max(0.8, (1 - s.z) * 3.4);
+          if (s.z <= 0.02) { s.x = (Math.random() - 0.5) * 2.4; s.y = (Math.random() - 0.5) * 2; s.z = 1; }
+          const px = cx + (s.x / s.z) * (w * 0.22);
+          const py = cy + (s.y / s.z) * 130;
+          const r = Math.max(0.8, (1 - s.z) * 3.5);
           ctx.fillStyle = `rgba(96, 165, 250, ${(1 - s.z) * 0.85})`;
           ctx.beginPath();
           ctx.arc(px, py, r, 0, Math.PI * 2);
@@ -1541,11 +1564,11 @@ def render_tunel_video() -> None:
 </body>
 </html>
 """
-    components.html(html, height=232, scrolling=False)
+    components.html(html, height=244, scrolling=False)
 
 
 def render_metricas_deslizantes(total_chunks: int, total_auditorias: int) -> None:
-    """Métricas grandes con cápsulas deslizantes (stat-row + stat-track + stat-knob)."""
+    """Métricas grandes con cápsulas deslizantes a ancho completo."""
     st.markdown(
         f"""
         <section class="stats-list" id="secMetricas">
@@ -1588,7 +1611,7 @@ def render_metricas_deslizantes(total_chunks: int, total_auditorias: int) -> Non
 
 
 def render_tarjetas_abanico() -> None:
-    """Sección 'Protección real, hoy.' con las 3 tarjetas inclinadas en abanico 3D."""
+    """Sección 'Protección real, hoy.' con las 3 tarjetas inclinadas en abanico 3D a ancho completo."""
     st.markdown(
         """
         <section class="fan-section" id="secAbanico">
