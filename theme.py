@@ -29,152 +29,123 @@ def cargar_css(ruta_css: str = "styles.css") -> None:
 
 
 def render_fondo_particulas() -> None:
-    """
-    Inyecta el fondo animado 3D de puntos luminosos detrás de toda la aplicación
-    en Streamlit Cloud, sincronizado con el scroll y respetando la paleta oficial
-    (#080C14, #101622, #3B82F6, #F8FAFC).
-    """
-    bg_html = """<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
+    """Renderiza el campo 3D de puntos detrás de la app sin tapar la interfaz."""
+    html = """
     <script>
-      (function() {
-        try {
-          const doc = window.parent.document;
-          const win = window.parent;
-          const prev = doc.getElementById("mpc-bg-particles");
-          if (prev) prev.remove();
+    (function () {
+        const win = window.parent;
+        const doc = win.document;
 
-          const c = doc.createElement("canvas");
-          c.id = "mpc-bg-particles";
-          Object.assign(c.style, {
+        if (win.__mpcBgRaf) {
+            win.cancelAnimationFrame(win.__mpcBgRaf);
+            win.__mpcBgRaf = null;
+        }
+        const viejo = doc.getElementById("mpc-bg-particles");
+        if (viejo) viejo.remove();
+
+        const canvas = doc.createElement("canvas");
+        canvas.id = "mpc-bg-particles";
+        Object.assign(canvas.style, {
             position: "fixed",
-            inset: "0",
+            top: "0",
+            left: "0",
             width: "100vw",
             height: "100vh",
-            zIndex: "0",
-            pointerEvents: "none"
-          });
-          doc.body.insertBefore(c, doc.body.firstChild);
+            zIndex: "1",
+            pointerEvents: "none",
+            background: "transparent"
+        });
 
-          const ctx = c.getContext("2d");
-          const prefersReduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          const COLORS = ["#3B82F6", "#3B82F6", "#60A5FA", "#60A5FA", "#93C5FD", "#2563EB", "#F8FAFC"];
-          const sprites = COLORS.map((hex) => {
-            const sc = doc.createElement("canvas");
-            sc.width = 32; sc.height = 32;
-            const sctx = sc.getContext("2d");
-            const g = sctx.createRadialGradient(16, 16, 1.5, 16, 16, 15);
-            g.addColorStop(0, "#FFFFFF");
-            g.addColorStop(0.28, hex);
-            g.addColorStop(0.68, hex + "55");
-            g.addColorStop(1, hex + "00");
-            sctx.fillStyle = g;
-            sctx.beginPath();
-            sctx.arc(16, 16, 15, 0, Math.PI * 2);
-            sctx.fill();
-            return sc;
-          });
+        // Inserta el canvas al inicio del body y fuerza #root por encima
+        doc.body.insertBefore(canvas, doc.body.firstChild);
+        const root = doc.getElementById("root");
+        if (root) {
+            root.style.position = "relative";
+            root.style.zIndex = "2";
+            root.style.background = "transparent";
+        }
 
-          const COUNT = 1050;
-          const pts = [];
-          for (let i = 0; i < COUNT; i++) {
-            const theta = Math.random() * Math.PI * 2;
-            const phi = Math.acos(2 * Math.random() - 1);
-            const radA = 260 + Math.random() * 440;
-            const ax = radA * Math.sin(phi) * Math.cos(theta) * 1.35;
-            const ay = radA * Math.cos(phi) * 0.92;
-            const az = radA * Math.sin(phi) * Math.sin(theta);
+        const ctx = canvas.getContext("2d");
+        const COLORS = ["#3B82F6", "#60A5FA", "#93C5FD", "#F8FAFC"];
+        let w = 0, h = 0, dpr = Math.min(win.devicePixelRatio || 1, 2);
 
-            const layer = i % 10, col = Math.floor(i / 10) % 11, depth = Math.floor(i / 110);
-            const bx = (col - 5) * 62 + (Math.random() - 0.5) * 8;
-            const by = (layer - 4.5) * 52 + (Math.random() - 0.5) * 8;
-            const bz = (depth - 4.5) * 66 + (Math.random() - 0.5) * 10;
-
-            const angC = (i / COUNT) * Math.PI * 14;
-            const rC = 110 + (i / COUNT) * 560;
-            pts.push({
-              x: ax, y: ay, z: az, ax, ay, az, bx, by, bz,
-              cx: Math.cos(angC) * rC * 1.25,
-              cy: Math.sin(angC * 0.5) * 260 + (Math.random() - 0.5) * 180,
-              cz: Math.sin(angC) * rC,
-              size: 1.8 + Math.random() * 4.2,
-              sprite: sprites[i % sprites.length],
-              phase: Math.random() * Math.PI * 2
-            });
-          }
-
-          let mx = 0, my = 0, tmx = 0, tmy = 0;
-          win.addEventListener("mousemove", (e) => {
-            tmx = (e.clientX / Math.max(1, win.innerWidth) - 0.5) * 0.4;
-            tmy = (e.clientY / Math.max(1, win.innerHeight) - 0.5) * 0.25;
-          });
-
-          function resize() {
-            const dpr = Math.min(win.devicePixelRatio || 1, 2);
-            c.width = (win.innerWidth || 1024) * dpr;
-            c.height = (win.innerHeight || 900) * dpr;
+        function resize() {
+            w = win.innerWidth;
+            h = win.innerHeight;
+            canvas.width = Math.floor(w * dpr);
+            canvas.height = Math.floor(h * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          }
-          win.addEventListener("resize", resize);
-          resize();
+        }
+        resize();
+        win.addEventListener("resize", resize);
 
-          function getScrollP() {
-            const scroller = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.documentElement;
-            const maxS = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
-            return Math.min(1, Math.max(0, scroller.scrollTop / maxS));
-          }
+        const N = 220;
+        const pts = Array.from({ length: N }, (_, i) => {
+            const phi = Math.acos(1 - (2 * (i + 0.5)) / N);
+            const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+            return {
+                // Forma 1: esfera orbital
+                sx: Math.sin(phi) * Math.cos(theta),
+                sy: Math.cos(phi),
+                sz: Math.sin(phi) * Math.sin(theta),
+                // Forma 2: dispersión fluida al hacer scroll
+                fx: (Math.random() - 0.5) * 2.4,
+                fy: (Math.random() - 0.5) * 1.8,
+                fz: (Math.random() - 0.5) * 2.0,
+                r: 1.2 + Math.random() * 2.2,
+                col: COLORS[i % COLORS.length],
+                phase: Math.random() * Math.PI * 2
+            };
+        });
 
-          function loop(now) {
-            if (!doc.body.contains(c)) return;
-            const w = win.innerWidth || 1024, h = win.innerHeight || 900;
+        let t = 0;
+        function draw() {
+            t += 0.006;
+            // Transparencia total: el color #080C14 lo pone el body detrás
             ctx.clearRect(0, 0, w, h);
 
-            const scrollP = getScrollP();
-            const t = now * 0.00032;
-            const cycle = prefersReduced ? 0.15 : (scrollP * 1.65 + (Math.sin(t * 0.65) * 0.5 + 0.5) * 0.35);
-            const m1 = Math.min(1, Math.max(0, cycle));
-            const m2 = Math.min(1, Math.max(0, cycle - 1));
+            const scroller = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.documentElement;
+            const maxS = Math.max(1, (scroller.scrollHeight || doc.documentElement.scrollHeight) - h);
+            const s = Math.min(1, Math.max(0, (scroller.scrollTop || win.scrollY || 0) / maxS));
 
-            mx += (tmx - mx) * 0.04;
-            my += (tmy - my) * 0.04;
+            const cx = w * 0.5;
+            const cy = h * 0.5;
+            const scale = Math.min(w, h) * 0.38;
+            const cosY = Math.cos(t * 0.7 + s * 1.4);
+            const sinY = Math.sin(t * 0.7 + s * 1.4);
 
-            const rotY = (prefersReduced ? 0.25 : t * 0.68 + scrollP * 1.9) + mx;
-            const rotX = (prefersReduced ? 0.1 : Math.sin(t * 0.45) * 0.22 + scrollP * 0.45) + my;
-            const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-            const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+            for (const p of pts) {
+                const bx = p.sx * (1 - s) + p.fx * s;
+                const by = p.sy * (1 - s) + p.fy * s + Math.sin(t + p.phase) * 0.04;
+                const bz = p.sz * (1 - s) + p.fz * s;
 
-            ctx.globalCompositeOperation = "lighter";
-            for (let i = 0; i < COUNT; i++) {
-              const p = pts[i];
-              const tx1 = p.ax + (p.bx - p.ax) * m1;
-              const ty1 = p.ay + (p.by - p.ay) * m1;
-              const tz1 = p.az + (p.bz - p.az) * m1;
-              p.x += (tx1 + (p.cx - tx1) * m2 - p.x) * 0.055;
-              p.y += (ty1 + (p.cy - ty1) * m2 - p.y) * 0.055;
-              p.z += (tz1 + (p.cz - tz1) * m2 - p.z) * 0.055;
+                const rx = bx * cosY - bz * sinY;
+                const rz = bx * sinY + bz * cosY;
+                const depth = 2.6 / (2.6 - rz);
+                const px = cx + rx * scale * depth;
+                const py = cy + by * scale * depth;
+                const rad = Math.max(0.7, p.r * depth);
+                const alpha = Math.min(0.85, Math.max(0.15, (depth - 0.55) * 0.75));
 
-              const py = p.y + (prefersReduced ? 0 : Math.sin(now * 0.0012 + p.phase) * 5);
-              const rx = p.x * cosY - p.z * sinY;
-              const rz1 = p.x * sinY + p.z * cosY;
-              const ry = py * cosX - rz1 * sinX;
-              const rz = py * sinX + rz1 * cosX + 680;
-              if (rz < 60) continue;
-
-              const sc = 760 / rz;
-              const sx = w * 0.5 + rx * sc, sy = h * 0.48 + ry * sc;
-              if (sx < -40 || sx > w + 40 || sy < -40 || sy > h + 40) continue;
-
-              const sz = p.size * sc * 2.2;
-              ctx.globalAlpha = Math.min(0.85, Math.max(0.08, sc * 0.70));
-              ctx.drawImage(p.sprite, sx - sz * 0.5, sy - sz * 0.5, sz, sz);
+                ctx.beginPath();
+                ctx.fillStyle = p.col;
+                ctx.globalAlpha = alpha;
+                ctx.shadowColor = p.col;
+                ctx.shadowBlur = rad * 3.5;
+                ctx.arc(px, py, rad, 0, Math.PI * 2);
+                ctx.fill();
             }
+
             ctx.globalAlpha = 1;
-            ctx.globalCompositeOperation = "source-over";
-            win.requestAnimationFrame(loop);
-          }
-          win.requestAnimationFrame(loop);
-        } catch (err) {}
-      })();
-    </script></body></html>"""
+            ctx.shadowBlur = 0;
+            win.__mpcBgRaf = win.requestAnimationFrame(draw);
+        }
+
+        draw();
+    })();
+    </script>
+    """
+    components.html(html, height=0, width=0)
     components.html(bg_html, height=0, scrolling=False)
     hero_html = f"""<!DOCTYPE html>
 <html lang="es">

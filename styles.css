@@ -14,11 +14,18 @@ html, body {
     background-color: var(--bg-base) !important;
 }
 
-/* Fondo translúcido para dejar visible el canvas 3D de partículas */
+/* Garantiza que TODA la app esté encima del canvas de partículas (z-index: 1) */
+#root {
+    position: relative !important;
+    z-index: 2 !important;
+    background: transparent !important;
+}
+
+/* Fondo translúcido solo en .stApp para no oscurecer en exceso el canvas */
 .stApp {
-    position: relative;
-    z-index: 1;
-    background-color: rgba(8, 12, 20, 0.42) !important;
+    position: relative !important;
+    z-index: 2 !important;
+    background-color: rgba(8, 12, 20, 0.38) !important;
     background-image:
         radial-gradient(ellipse 75% 32% at 50% 0%, rgba(59, 130, 246, 0.14) 0%, transparent 70%),
         radial-gradient(ellipse 55% 28% at 90% 55%, rgba(59, 130, 246, 0.06) 0%, transparent 65%);
@@ -29,14 +36,31 @@ html, body {
     -webkit-font-smoothing: antialiased;
 }
 
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+    background: transparent !important;
+}
+
+[data-testid="stSidebar"] {
+    z-index: 3 !important;
+    background-color: rgba(11, 16, 28, 0.92) !important;
+    border-right: 1px solid var(--border-soft);
+}
+
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
+
+iframe[height="0"] {
+    display: block;
+    height: 0 !important;
+    border: 0 !important;
+}
+
 .block-container {
     max-width: 1120px;
     padding-top: 2.2rem;
     padding-bottom: 4rem;
-}
-
-header[data-testid="stHeader"] {
-    background: transparent;
 }
 
 /* ── 1. HEADER ── */
