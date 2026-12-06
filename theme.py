@@ -26,7 +26,7 @@ def cargar_css(ruta_css: str = "styles.css") -> None:
 
 
 def render_fondo_particulas() -> None:
-    """Renderiza el campo 3D de puntos detrás de la app sin tapar la interfaz."""
+    """Renderiza el campo 3D de puntos detrás de la app sin colapsar #root."""
     html = """
     <script>
     (function () {
@@ -41,6 +41,12 @@ def render_fondo_particulas() -> None:
             const viejo = doc.getElementById("mpc-bg-particles");
             if (viejo) viejo.remove();
 
+            // Asegura altura completa en html, body y #root para evitar colapso a 0px
+            doc.documentElement.style.height = "100%";
+            doc.body.style.height = "100%";
+            doc.body.style.minHeight = "100vh";
+            doc.body.style.backgroundColor = "#080C14";
+
             const canvas = doc.createElement("canvas");
             canvas.id = "mpc-bg-particles";
             Object.assign(canvas.style, {
@@ -49,17 +55,23 @@ def render_fondo_particulas() -> None:
                 left: "0",
                 width: "100vw",
                 height: "100vh",
-                zIndex: "1",
+                zIndex: "0",
                 pointerEvents: "none",
                 background: "transparent"
             });
 
             doc.body.insertBefore(canvas, doc.body.firstChild);
+
             const root = doc.getElementById("root");
             if (root) {
-                root.style.position = "relative";
-                root.style.zIndex = "2";
-                root.style.background = "transparent";
+                Object.assign(root.style, {
+                    position: "relative",
+                    zIndex: "1",
+                    width: "100%",
+                    height: "100%",
+                    minHeight: "100vh",
+                    background: "transparent"
+                });
             }
 
             const ctx = canvas.getContext("2d");
@@ -102,8 +114,13 @@ def render_fondo_particulas() -> None:
                 t += 0.0055;
                 ctx.clearRect(0, 0, w, h);
 
-                const scroller = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.documentElement;
-                const maxS = Math.max(1, (scroller.scrollHeight || doc.documentElement.scrollHeight) - h);
+                const candidates = [
+                    doc.querySelector('[data-testid="stMain"]'),
+                    doc.querySelector('[data-testid="stAppViewContainer"]'),
+                    doc.documentElement
+                ].filter(Boolean);
+                const scroller = candidates.find(el => el.scrollHeight > el.clientHeight + 5) || candidates[0];
+                const maxS = Math.max(1, (scroller.scrollHeight || h) - h);
                 const s = Math.min(1, Math.max(0, (scroller.scrollTop || win.scrollY || 0) / maxS));
 
                 const cx = w * 0.5;
@@ -141,7 +158,7 @@ def render_fondo_particulas() -> None:
 
             draw();
         } catch (err) {
-            console.warn("Fondo de partículas desactivado por política del navegador:", err);
+            console.warn("Fondo de partículas desactivado:", err);
         }
     })();
     </script>
@@ -389,7 +406,7 @@ function onResize() {
 onResize();
 window.addEventListener('resize', onResize);
 
-// Iluminación de estudio equilibrada (cálida a la izquierda para piel, fría/azul a la derecha para titanio)
+// Iluminación de estudio equilibrada
 scene.add(new THREE.AmbientLight(0x94a3b8, 0.55));
 
 const warmKey = new THREE.DirectionalLight(0xffe7d1, 2.2);
@@ -408,7 +425,6 @@ const sparkLight = new THREE.PointLight(0x60a5fa, 0, 10);
 sparkLight.position.set(0, 0.1, 1.2);
 scene.add(sparkLight);
 
-// Textura orgánica de piel para la mano humana
 function makeSkinTexture() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
@@ -461,13 +477,11 @@ function buildHumanHand() {
     metalness: 0.05,
   });
 
-  // Antebrazo y muñeca orgánica
   const wrist = new THREE.Mesh(createOrganicPhalanx(0.68, 0.56, 2.3, false), skinMat);
   wrist.position.set(-4.05, -0.18, 0);
   wrist.scale.set(1, 0.78, 1.12);
   group.add(wrist);
 
-  // Palma esculpida con dorso arqueado
   const palmShape = new THREE.Shape();
   palmShape.moveTo(-1.85, -0.58);
   palmShape.quadraticCurveTo(-0.9, -0.78, 0.1, -0.62);
@@ -488,9 +502,8 @@ function buildHumanHand() {
   palm.rotation.x = 0.22;
   group.add(palm);
 
-  // Dedos orgánicos continuos
   const fingers = [
-    { y: 0.36, z: 0.26, len: [0.82, 0.56, 0.44], r: 0.175, rotZ: 0.08, curl: [-0.05, -0.14, -0.16] }, // Índice extendido
+    { y: 0.36, z: 0.26, len: [0.82, 0.56, 0.44], r: 0.175, rotZ: 0.08, curl: [-0.05, -0.14, -0.16] },
     { y: 0.10, z: 0.04, len: [0.88, 0.60, 0.45], r: 0.18, rotZ: -0.06, curl: [-0.14, -0.24, -0.24] },
     { y: -0.18, z: -0.18, len: [0.80, 0.54, 0.42], r: 0.17, rotZ: -0.18, curl: [-0.22, -0.30, -0.26] },
     { y: -0.44, z: -0.38, len: [0.64, 0.44, 0.36], r: 0.15, rotZ: -0.28, curl: [-0.28, -0.34, -0.28] },
@@ -530,7 +543,6 @@ function buildHumanHand() {
     group.add(base);
   });
 
-  // Pulgar anatómico
   const thumb = new THREE.Group();
   thumb.position.set(-0.52, -0.54, 0.34);
   thumb.rotation.set(0.35, -0.22, -0.48);
@@ -565,7 +577,6 @@ function buildRobotHand() {
     roughness: 0.2,
   });
 
-  // Antebrazo robótico + anillo LED azul
   const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.72, 2.35, 24), titaniumMat);
   forearm.rotation.z = Math.PI / 2;
   forearm.position.set(2.95, -0.15, 0);
@@ -576,7 +587,6 @@ function buildRobotHand() {
   ledRing.position.set(1.88, -0.15, 0);
   group.add(ledRing);
 
-  // Chasis de palma mecanizada
   const core = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.18, 0.56), carbonMat);
   core.position.set(0.88, -0.05, 0);
   group.add(core);
@@ -585,7 +595,6 @@ function buildRobotHand() {
   dorsalPlate.position.set(0.88, -0.02, 0.04);
   group.add(dorsalPlate);
 
-  // Dedos articulados con servos y placas de titanio
   const rFingers = [
     { y: 0.36, z: 0.25, len: [0.82, 0.56, 0.44], rotZ: -0.06, curl: [0.06, 0.14, 0.16] },
     { y: 0.08, z: 0.03, len: [0.86, 0.58, 0.45], rotZ: 0.08, curl: [0.16, 0.25, 0.24] },
@@ -629,7 +638,6 @@ function buildRobotHand() {
     group.add(base);
   });
 
-  // Pulgar robótico
   const thumb = new THREE.Group();
   thumb.position.set(0.65, -0.54, 0.34);
   thumb.rotation.set(0.32, 0.22, 0.52);
@@ -638,9 +646,8 @@ function buildRobotHand() {
   rt1.position.set(-0.36, 0, 0);
   thumb.add(rt1);
   const rt2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.38, 8, 14), carbonMat);
-  rt2.rotation.z = Math.PI / 2;
-  rt2.position.set(-0.92, 0.08, 0);
   rt2.rotation.z = Math.PI / 2 - 0.24;
+  rt2.position.set(-0.92, 0.08, 0);
   thumb.add(rt2);
   group.add(thumb);
 
@@ -652,7 +659,6 @@ const leftHand = buildHumanHand();
 const rightHand = buildRobotHand();
 scene.add(leftHand, rightHand);
 
-// Destello energético central y onda expansiva
 const sparkCore = new THREE.Mesh(
   new THREE.SphereGeometry(0.14, 24, 24),
   new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0 })
@@ -667,7 +673,6 @@ const shockRing = new THREE.Mesh(
 shockRing.position.set(0, 0.22, 0.35);
 scene.add(shockRing);
 
-// Partículas sutiles flotando en la escena 3D
 const pCount = 90;
 const pPos = new Float32Array(pCount * 3);
 for (let i = 0; i < pCount; i++) {
@@ -683,7 +688,6 @@ const pCloud = new THREE.Points(
 );
 scene.add(pCloud);
 
-// Interacción suave con mouse/arrastre
 let targetRotX = 0, targetRotY = 0;
 let isDrag = false, prevX = 0, prevY = 0;
 
@@ -715,11 +719,9 @@ function animate(now) {
   let zBack = 0;
 
   if (t < 1.95) {
-    // Acto 1: entrada hacia el centro
     const p = easeOutCubic(Math.min(1, t / 1.95));
     dist = 6.2 - p * 4.02;
   } else if (t < 2.95) {
-    // Encuentro casi al toque + destello energético
     const p = (t - 1.95) / 1.0;
     dist = 2.18 - Math.sin(p * Math.PI) * 0.14;
     const pulse = Math.sin(p * Math.PI);
@@ -729,7 +731,6 @@ function animate(now) {
     shockRing.material.opacity = Math.max(0, 0.85 - p * 0.85);
     shockRing.scale.setScalar(1 + p * 8.5);
   } else if (t < 4.25) {
-    // Acto 2: retirada lateral amplia para dar paso a Mi Primera Chamba
     const p = easeInOutCubic((t - 2.95) / 1.3);
     dist = 2.18 + p * 3.47;
     zBack = -p * 1.2;
@@ -738,7 +739,6 @@ function animate(now) {
     sparkLight.intensity = 0;
     if (t > 3.25) overlay.classList.add('visible');
   } else {
-    // Reposo flotante
     dist = 5.65 + Math.sin((t - 4.25) * 1.1) * 0.14;
     zBack = -1.2;
     sparkCore.material.opacity = 0;

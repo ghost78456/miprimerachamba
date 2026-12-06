@@ -17,6 +17,7 @@ st.set_page_config(
     page_icon="🛡️",
     layout="wide",
 )
+
 # Cargar hoja de estilos oficial y fondo 3D de puntos desde theme.py
 theme.cargar_css("styles.css")
 theme.render_fondo_particulas()
@@ -113,7 +114,7 @@ with st.sidebar:
     st.caption("Protección activa: OWASP LLM01–LLM10 · Ley N.° 29733 · Datos MTPE (ODC-By 1.0)")
 
 
-# ── 3. SECCIONES ANIMADAS (TÚNEL, MÉTRICAS DESLIZANTES Y ABANICO) ──
+# ── 3. SECCIONES ANIMADAS ──
 theme.render_tunel_video()
 theme.render_metricas_deslizantes(total_chunks, len(st.session_state.auditorias))
 theme.render_tarjetas_abanico()
@@ -330,7 +331,11 @@ with tab2:
 
             if aciertos == 3:
                 st.balloons()
-                st.success("¡Excelente! Tienes muy buena base para postular a ofertas formales verificadas.")
+                st.success("Resultado: 3/3. ¡Excelente! Tienes muy buena base para postular a ofertas formales verificadas.")
+            elif aciertos == 2:
+                st.info("Resultado: 2/3. Vas muy bien: enfócate solo en reforzar la pregunta que fallaste.")
+            else:
+                st.warning(f"Resultado: {aciertos}/3. Sigue el plan desde la Semana 1 respetando tus bloques horarios.")
 
 with tab3:
     st.markdown("""
