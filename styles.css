@@ -1,17 +1,43 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&family=Space+Grotesk:wght@700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@400;500;600;700;800&display=swap');
 
-.stApp {
-    background: radial-gradient(circle at 12% 0%, rgba(59, 130, 246, 0.12) 0%, #080C14 42%, #060910 100%);
-    color: #F8FAFC;
-    font-family: 'Inter', sans-serif;
+:root {
+    --bg-base: #080C14;
+    --bg-card: #101622;
+    --primary: #3B82F6;
+    --primary-light: #60A5FA;
+    --text-main: #F8FAFC;
+    --text-muted: #94A3B8;
+    --border-soft: rgba(255, 255, 255, 0.10);
 }
-/* class css falta? */
+
+html, body {
+    background-color: var(--bg-base) !important;
+}
+
+/* Fondo translúcido para dejar visible el canvas 3D de partículas */
+.stApp {
+    position: relative;
+    z-index: 1;
+    background-color: rgba(8, 12, 20, 0.42) !important;
+    background-image:
+        radial-gradient(ellipse 75% 32% at 50% 0%, rgba(59, 130, 246, 0.14) 0%, transparent 70%),
+        radial-gradient(ellipse 55% 28% at 90% 55%, rgba(59, 130, 246, 0.06) 0%, transparent 65%);
+    color: var(--text-main);
+    font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
+    font-size: 18px;
+    line-height: 1.66;
+    -webkit-font-smoothing: antialiased;
+}
+
 .block-container {
     max-width: 1120px;
     padding-top: 2.2rem;
     padding-bottom: 4rem;
 }
-header[data-testid="stHeader"] { background: transparent; }
+
+header[data-testid="stHeader"] {
+    background: transparent;
+}
 
 /* ── 1. HEADER ── */
 .brand-header {
@@ -20,60 +46,69 @@ header[data-testid="stHeader"] { background: transparent; }
     gap: 16px;
     margin-bottom: 0.6rem;
 }
+
 .brand-icon {
     width: 48px;
     height: 48px;
     border-radius: 14px;
-    background: linear-gradient(145deg, rgba(59,130,246,0.22), rgba(16,22,34,0.95));
+    background: linear-gradient(145deg, rgba(59, 130, 246, 0.22), rgba(16, 22, 34, 0.95));
     border: 1px solid rgba(96, 165, 250, 0.35);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.4rem;
+    font-family: 'Sora', sans-serif;
+    font-weight: 700;
+    font-size: 1.25rem;
+    color: var(--text-main);
     box-shadow: 0 0 24px rgba(59, 130, 246, 0.18);
 }
+
 .brand-overline {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.72rem;
-    font-weight: 600;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 500;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #60A5FA;
+    color: var(--primary-light);
     margin-bottom: 2px;
 }
+
 .brand-title {
-    font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
-    font-size: 2.15rem;
-    font-weight: 700;
-    letter-spacing: -0.035em;
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
     line-height: 1.08;
     margin: 0;
-    color: #FFFFFF;
+    color: var(--text-main);
 }
+
 .brand-title span {
-    background: linear-gradient(90deg, #60A5FA 0%, #3B82F6 55%, #818CF8 100%);
+    background: linear-gradient(90deg, #93C5FD 0%, #3B82F6 55%, #60A5FA 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
 }
+
 .brand-subtitle {
-    font-size: 0.96rem;
-    color: #94A3B8;
+    font-size: 1rem;
+    color: var(--text-muted);
     margin-top: 0.35rem;
     margin-bottom: 1.8rem;
 }
 
-/* ── 2. BARRA DE ESTADO ── */
+/* ── 2. BARRA DE ESTADO (KPI) ── */
 .kpi-strip {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    background: rgba(16, 22, 34, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(16, 22, 34, 0.72);
+    border: 1px solid var(--border-soft);
     border-radius: 16px;
     overflow: hidden;
     margin-bottom: 2rem;
     backdrop-filter: blur(10px);
 }
+
 .kpi-item {
     padding: 1.15rem 1.4rem;
     display: flex;
@@ -81,178 +116,241 @@ header[data-testid="stHeader"] { background: transparent; }
     align-items: flex-end;
     border-right: 1px solid rgba(255, 255, 255, 0.07);
 }
-.kpi-item:last-child { border-right: none; }
+
+.kpi-item:last-child {
+    border-right: none;
+}
+
 .kpi-label {
-    font-size: 0.78rem;
-    color: #64748B;
+    font-size: 0.85rem;
+    color: var(--text-muted);
     margin-bottom: 6px;
     font-weight: 500;
 }
+
 .kpi-value {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.25rem;
+    font-family: 'Sora', 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.3rem;
     font-weight: 700;
-    color: #F8FAFC;
+    color: var(--text-main);
     letter-spacing: -0.02em;
 }
+
 .kpi-badge {
-    font-size: 0.75rem;
+    font-size: 0.82rem;
     font-weight: 500;
     display: inline-flex;
     align-items: center;
     gap: 6px;
 }
+
 .dot-green { color: #34D399; }
 .dot-coral { color: #F87171; }
 
-/* ── 3. PESTAÑAS MINIMALISTAS  ── */
+/* ── 3. BLOQUES EDITORIALES (MÉTRICAS Y ABANICO) ── */
+.mpc-stat-row,
+.mpc-fan-card {
+    position: relative;
+    background: linear-gradient(180deg, rgba(21, 30, 48, 0.62) 0%, rgba(16, 22, 34, 0.80) 100%);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-soft);
+    border-radius: 22px;
+    padding: 1.5rem 1.75rem;
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.mpc-stat-row:hover,
+.mpc-fan-card:hover {
+    border-color: rgba(59, 130, 246, 0.45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+    transform: translateY(-2px);
+}
+
+/* ── 4. PESTAÑAS ── */
 .stTabs [data-baseweb="tab-list"] {
     gap: 2rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--border-soft);
     padding-bottom: 0;
     margin-bottom: 2rem;
 }
+
 .stTabs [data-baseweb="tab"] {
     background: transparent !important;
     border: none !important;
-    color: #64748B !important;
-    font-family: 'Inter', sans-serif;
-    font-size: 0.92rem;
+    color: var(--text-muted) !important;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1rem;
     font-weight: 500;
     padding: 0.65rem 0.1rem 0.85rem 0.1rem;
 }
+
 .stTabs [aria-selected="true"] {
-    color: #FFFFFF !important;
-    font-weight: 600;
+    color: var(--text-main) !important;
+    font-weight: 700;
 }
+
 .stTabs [data-baseweb="tab-highlight"] {
-    background-color: #3B82F6 !important;
+    background-color: var(--primary) !important;
     height: 2px !important;
 }
 
-/* ── 4. HERO SECTION  ── */
+/* ── 5. HERO SECTION ── */
 .section-eyebrow {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    font-size: 0.74rem;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.82rem;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: #60A5FA;
+    color: var(--primary-light);
     margin-bottom: 0.6rem;
 }
+
 .section-eyebrow::before {
     content: "";
     width: 18px;
     height: 2px;
-    background: #3B82F6;
+    background: var(--primary);
     display: inline-block;
 }
+
 .hero-headline {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
     font-size: 2.85rem;
     font-weight: 800;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.03em;
     line-height: 1.1;
-    color: #FFFFFF;
+    color: var(--text-main);
     margin: 0 0 0.75rem 0;
 }
-.hero-headline span { color: #4F8BFF; }
+
+.hero-headline span {
+    color: var(--primary-light);
+}
+
 .hero-desc {
-    font-size: 0.98rem;
-    color: #94A3B8;
-    max-width: 600px;
-    line-height: 1.55;
+    font-size: 1.05rem;
+    color: var(--text-muted);
+    max-width: 640px;
+    line-height: 1.6;
     margin-bottom: 2rem;
 }
 
-/* ── 5. TARJETAS DE ENTRADAs ── */
+/* ── 6. TARJETAS DE ENTRADA ── */
 .upload-card {
-    background: linear-gradient(180deg, rgba(17, 24, 39, 0.72) 0%, rgba(12, 17, 29, 0.92) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 18px;
+    position: relative;
+    background: linear-gradient(180deg, rgba(21, 30, 48, 0.60) 0%, rgba(16, 22, 34, 0.82) 100%);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-soft);
+    border-radius: 20px;
     padding: 1.45rem 1.5rem 0.9rem 1.5rem;
-    transition: all 0.25s ease;
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
     margin-bottom: 0.5rem;
 }
+
 .upload-card:hover {
     border-color: rgba(59, 130, 246, 0.45);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(59, 130, 246, 0.15);
     transform: translateY(-2px);
 }
+
 .upload-card.purple:hover {
-    border-color: rgba(168, 85, 247, 0.45);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(168, 85, 247, 0.15);
+    border-color: rgba(96, 165, 250, 0.55);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(96, 165, 250, 0.2);
 }
+
 .card-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 0.65rem;
 }
+
 .card-tag {
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     font-weight: 600;
     letter-spacing: 0.12em;
-    color: #64748B;
+    color: var(--text-muted);
     text-transform: uppercase;
 }
-.card-badge-blue {
-    width: 34px; height: 34px; border-radius: 10px;
-    background: rgba(59, 130, 246, 0.14);
-    border: 1px solid rgba(59, 130, 246, 0.28);
-    color: #60A5FA;
-    display: flex; align-items: center; justify-content: center;
-}
+
+.card-badge-blue,
 .card-badge-purple {
-    width: 34px; height: 34px; border-radius: 10px;
-    background: rgba(168, 85, 247, 0.14);
-    border: 1px solid rgba(168, 85, 247, 0.28);
-    color: #C084FC;
-    display: flex; align-items: center; justify-content: center;
-}
-.card-title {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.15rem;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(59, 130, 246, 0.30);
+    color: var(--primary-light);
+    font-family: 'Sora', sans-serif;
     font-weight: 700;
-    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.card-title {
+    font-family: 'Sora', 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-main);
     margin: 0 0 0.25rem 0;
 }
+
 .card-sub {
-    font-size: 0.85rem;
-    color: #94A3B8;
+    font-size: 0.95rem;
+    color: var(--text-muted);
     margin: 0 0 1rem 0;
 }
 
 /* Dropzone de Streamlit */
 [data-testid="stFileUploaderDropzone"] {
     background: rgba(8, 12, 20, 0.65) !important;
-    border: 1px dashed rgba(255, 255, 255, 0.14) !important;
+    border: 1px dashed rgba(255, 255, 255, 0.18) !important;
     border-radius: 14px !important;
     padding: 1.4rem 1rem !important;
-    transition: all 0.2s ease !important;
-}
-[data-testid="stFileUploaderDropzone"]:hover {
-    border-color: #3B82F6 !important;
-    background: rgba(59, 130, 246, 0.06) !important;
+    transition: border-color 0.2s ease, background 0.2s ease !important;
 }
 
-/* ── 6. BOTÓN CTA principal── */
-div.stButton > button[kind="primary"] {
-    background: linear-gradient(135deg, #1E293B 0%, #111827 100%);
-    color: #F8FAFC;
-    border: 1px solid rgba(96, 165, 250, 0.35);
-    border-radius: 12px;
-    padding: 0.72rem 2.2rem;
-    font-family: 'Inter', sans-serif;
-    font-weight: 600;
-    font-size: 0.95rem;
-    transition: all 0.25s ease;
+[data-testid="stFileUploaderDropzone"]:hover {
+    border-color: var(--primary) !important;
+    background: rgba(59, 130, 246, 0.08) !important;
 }
-div.stButton > button[kind="primary"]:hover {
+
+/* ── 7. BOTÓN CTA PRINCIPAL ── */
+div.stButton > button[kind="primary"] {
     background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
-    border-color: #60A5FA;
-    box-shadow: 0 0 24px rgba(59, 130, 246, 0.4);
+    color: var(--text-main);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    border-radius: 12px;
+    min-height: 52px;
+    padding: 0.72rem 2.2rem;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+div.stButton > button[kind="primary"]:hover {
+    background: linear-gradient(135deg, #3B82F6 0%, #60A5FA 100%);
+    border-color: #93C5FD;
+    box-shadow: 0 0 24px rgba(59, 130, 246, 0.45);
     transform: translateY(-1px);
+}
+
+/* ── 8. RESPONSIVO Y ACCESIBILIDAD ── */
+@media (max-width: 900px) {
+    .kpi-strip { grid-template-columns: 1fr; }
+    .kpi-item { border-right: none; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+    .kpi-item:last-child { border-bottom: none; }
+    .hero-headline { font-size: 2.15rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }
