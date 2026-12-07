@@ -337,9 +337,13 @@ div[data-testid="stElementContainer"] iframe {
     margin: 0;
 }
 
-/* ── 4. MÓDULO INTERACTIVO (PESTAÑAS A ANCHO COMPLETO CON MARGEN PROPORCIONAL) ── */
-.stTabs {
-    margin: 0 clamp(24px, 4.5vw, 72px) !important;
+/* ── 4. MÓDULO INTERACTIVO (CENTRADO Y ALINEADO SIN DESBORDE) ── */
+.stTabs,
+[data-testid="stTabs"] {
+    width: calc(100% - clamp(48px, 9vw, 144px)) !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
     background: linear-gradient(180deg, rgba(16, 22, 34, 0.76) 0%, rgba(11, 16, 27, 0.86) 100%);
     backdrop-filter: blur(12px);
     border: 1px solid var(--border-soft);
@@ -473,12 +477,18 @@ div.stButton > button[kind="secondary"]:hover {
 }
 
 /* Responsivo */
+/* Responsivo */
 @media (max-width: 860px) {
     .fan-grid { grid-template-columns: 1fr; }
     .fan-card:nth-child(n) { transform: none; }
     .stat-row { flex-direction: column; align-items: flex-start; padding: 20px; }
     .stat-track { width: 100%; }
-    .stTabs { margin: 0 16px !important; padding: 18px 16px 22px; }
+    .stTabs,
+    [data-testid="stTabs"] {
+        width: calc(100% - 32px) !important;
+        margin: 0 auto !important;
+        padding: 18px 16px 22px;
+    }
     .stats-list, .fan-section { padding-left: 16px; padding-right: 16px; }
 }
 
